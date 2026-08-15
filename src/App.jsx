@@ -1,0 +1,434 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+
+import Toolbar from './components/Toolbar'
+import Board from './components/Board'
+import Composer from './components/Composer'
+import NoteViewer from './components/NoteViewer'
+import { IconPlus } from './components/Icons'
+
+import {
+  CATEGORY_BY_ID,
+  PHOTO_TEMPLATES,
+  PHOTO_TEMPLATE_BY_ID,
+  PIN_COLORS,
+  TAPE_STYLES,
+  TEXT_TEMPLATE_BY_ID,
+} from './lib/constants'
+import {
+  boardProfile,
+  clamp,
+  estimateHeight,
+  findSpot,
+  fitScale,
+  MOBILE_BREAKPOINT,
+  tidyLayout,
+} from './lib/geometry'
+import { loadBoard, pick, randRange, readImageFile, saveBoard, uid } from './lib/utils'
+
+const templateOf = (kind, id) =>
+  kind === 'image'
+    ? PHOTO_TEMPLATE_BY_ID[id] || PHOTO_TEMPLATE_BY_ID.polaroid
+    : TEXT_TEMPLATE_BY_ID[id] || TEXT_TEMPLATE_BY_ID.sticky
+
+export default function App() {
+  const [notes, setNotes] = useState([])
+  const [theme, setTheme] = useState('cork')
+  const [filter, setFilter] = useState(() => new Set())
+  const [composerOpen, setComposerOpen] = useState(false)
+  const [seedImage, setSeedImage] = useState(null)
+  const [openId, setOpenId] = useState(null)
+  const [dropping, setDropping] = useState(false)
+  const [toast, setToast] = useState(null)
+  const [zoomAdj, setZoomAdj] = useState(1)
+  const [loaded, setLoaded] = useState(false)
+
+  const viewportRef = useRef(null)
+  const plateRef = useRef(null)
+  const fileRef = useRef(null)
+  const scaleRef = useRef(1)
+  const zTop = useRef(20)
+  const dragDepth = useRef(0)
+
+  /* ------------------------------------------------------------ geometry */
+
+  const [size, setSize] = useState({ w: 1200, h: 700 })
+
+  useLayoutEffect(() => {
+    const el = viewportRef.current
+    if (!el) return
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      setSize({ w: width, h: height })
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const isMobile = size.w < MOBILE_BREAKPOINT
+  const board = useMemo(() => boardProfile(size.w), [size.w])
+  const fit = useMemo(() => fitScale(size.w, size.h, board, isMobile), [size, board, isMobile])
+  const scale = clamp(fit * zoomAdj, 0.22, 1.8)
+  scaleRef.current = scale
+
+  /* ----------------------------------------------------------- persistence */
+
+  useEffect(() => {
+    const saved = loadBoard()
+    if (saved) {
+      setNotes(saved.notes)
+      if (saved.theme) setTheme(saved.theme)
+      zTop.current = saved.notes.reduce((m, n) => Math.max(m, n.z || 0), 20) + 1
+    }
+    setLoaded(true)
+  }, [])
+
+  useEffect(() => {
+    if (!loaded) return
+    // `flight` is a one-render animation hint, never something to persist.
+    const clean = notes.map(({ flight, ...rest }) => rest)
+    const res = saveBoard({ notes: clean, theme, version: 1 })
+    if (!res.ok) {
+      showToast('out of storage — remove a photo or two')
+    }
+  }, [notes, theme, loaded])
+
+  const showToast = useCallback((msg) => {
+    setToast({ id: uid(), msg })
+    setTimeout(() => setToast(null), 2600)
+  }, [])
+
+  /* -------------------------------------------------------------- pinning */
+
+  /**
+   * Builds the note and, if we know where the composer preview was sitting on
+   * screen, the delta it should fly in from. The board scrolls to the landing
+   * spot *before* we measure, so the numbers describe where the paper will
+   * actually be when the spring starts.
+   */
+  const pinNote = useCallback(
+    (draft, previewRect, at) => {
+      const template = templateOf(draft.kind, draft.template)
+      const h = estimateHeight(template, draft)
+      const spot = at ?? findSpot(notes, board, { w: template.w, h })
+
+      const targetX = spot.nx * board.w
+      const targetY = spot.ny * board.h
+
+      // bring the landing zone into view first
+      const vp = viewportRef.current
+      if (vp) {
+        const left = targetX * scale - vp.clientWidth / 2 + (template.w * scale) / 2
+        const top = targetY * scale - vp.clientHeight / 2 + (h * scale) / 2
+        vp.scrollTo({
+          left: clamp(left, 0, Math.max(0, vp.scrollWidth - vp.clientWidth)),
+          top: clamp(top, 0, Math.max(0, vp.scrollHeight - vp.clientHeight)),
+          behavior: 'auto',
+        })
+      }
+
+      let flight = null
+      if (previewRect && plateRef.current) {
+        const plate = plateRef.current.getBoundingClientRect()
+        const noteScreenX = plate.left + targetX * scale
+        const noteScreenY = plate.top + targetY * scale
+        flight = {
+          dx: (previewRect.left - noteScreenX) / scale,
+          dy: (previewRect.top - noteScreenY) / scale,
+          scale: previewRect.width / (template.w * scale),
+          rot0: -1.4,
+        }
+      }
+
+      const usesDefault = Math.random() < 0.62
+      const note = {
+        id: uid(),
+        kind: draft.kind,
+        text: draft.text || '',
+        image: draft.image || null,
+        category: draft.category,
+        template: template.id,
+        nx: spot.nx,
+        ny: spot.ny,
+        w: template.w,
+        h,
+        rot: randRange(-4.2, 4.2),
+        z: ++zTop.current,
+        seed: Math.floor(Math.random() * 999),
+        fastener: usesDefault ? template.tape : pick(['pin', 'tape-1', 'tape-2', 'clip']),
+        tape: pick(TAPE_STYLES),
+        tapeRot: randRange(-5, 5),
+        pin: pick(PIN_COLORS),
+        createdAt: Date.now(),
+        flight,
+      }
+
+      setNotes((prev) => [...prev, note])
+      return note
+    },
+    [notes, board, scale]
+  )
+
+  const handlePin = (draft, previewRect) => {
+    setComposerOpen(false)
+    setSeedImage(null)
+    pinNote(draft, previewRect)
+  }
+
+  /* --------------------------------------------------------------- photos */
+
+  const addImageFiles = useCallback(
+    async (files, point) => {
+      const list = [...files].filter((f) => f.type.startsWith('image/')).slice(0, 8)
+      if (!list.length) return
+      for (const [i, file] of list.entries()) {
+        try {
+          const image = await readImageFile(file)
+          const template = pick(PHOTO_TEMPLATES)
+          let at
+          if (point && plateRef.current) {
+            const plate = plateRef.current.getBoundingClientRect()
+            const bx = (point.x - plate.left) / scale - template.w / 2
+            const by = (point.y - plate.top) / scale - 60
+            at = {
+              nx: clamp(bx + i * 26, 8, board.w - template.w - 8) / board.w,
+              ny: clamp(by + i * 22, 8, board.h - 140) / board.h,
+            }
+          }
+          pinNote(
+            {
+              kind: 'image',
+              text: '',
+              image,
+              category: 'remember',
+              template: template.id,
+            },
+            null,
+            at
+          )
+        } catch (err) {
+          console.warn('[pinboard] skipped a file', err)
+          showToast("couldn't read that one")
+        }
+      }
+    },
+    [pinNote, board, scale, showToast]
+  )
+
+  /* ------------------------------------------------------- drag & drop in */
+
+  const dnd = {
+    onDragEnter: (e) => {
+      if (![...(e.dataTransfer?.types || [])].includes('Files')) return
+      e.preventDefault()
+      dragDepth.current += 1
+      setDropping(true)
+    },
+    onDragOver: (e) => {
+      if (![...(e.dataTransfer?.types || [])].includes('Files')) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'copy'
+    },
+    onDragLeave: () => {
+      dragDepth.current = Math.max(0, dragDepth.current - 1)
+      if (dragDepth.current === 0) setDropping(false)
+    },
+    onDrop: (e) => {
+      e.preventDefault()
+      dragDepth.current = 0
+      setDropping(false)
+      addImageFiles(e.dataTransfer.files, { x: e.clientX, y: e.clientY })
+    },
+  }
+
+  /* ------------------------------------------------------------- handlers */
+
+  const moveNote = useCallback((id, nx, ny) => {
+    setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, nx, ny, flight: null } : n)))
+  }, [])
+
+  const bringToFront = useCallback((id) => {
+    setNotes((prev) => {
+      const top = ++zTop.current
+      return prev.map((n) => (n.id === id ? { ...n, z: top } : n))
+    })
+  }, [])
+
+  const removeNote = useCallback(
+    (id) => {
+      setNotes((prev) => prev.filter((n) => n.id !== id))
+      showToast('taken down')
+    },
+    [showToast]
+  )
+
+  const updateNote = useCallback((id, patch) => {
+    setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch, flight: null } : n)))
+  }, [])
+
+  const tidy = () => {
+    setNotes((prev) => tidyLayout(prev, board))
+    viewportRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' })
+    showToast('straightened up')
+  }
+
+  const toggleFilter = (id) =>
+    setFilter((prev) => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+
+  const counts = useMemo(() => {
+    const c = {}
+    for (const n of notes) c[n.category] = (c[n.category] || 0) + 1
+    return c
+  }, [notes])
+
+  /* ------------------------------------------------------------ shortcuts */
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setComposerOpen(false)
+        setOpenId(null)
+        return
+      }
+      const typing = /^(input|textarea)$/i.test(e.target?.tagName || '')
+      if (typing || composerOpen || openId) return
+      if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault()
+        setSeedImage(null)
+        setComposerOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [composerOpen, openId])
+
+  const openNote = notes.find((n) => n.id === openId) || null
+
+  /* ------------------------------------------------------------------ ui */
+
+  return (
+    <div className="app">
+      <Toolbar
+        counts={counts}
+        active={filter}
+        onToggle={toggleFilter}
+        theme={theme}
+        onTheme={setTheme}
+        onTidy={tidy}
+        onAddImage={() => fileRef.current?.click()}
+        zoom={scale}
+        onZoom={(d) => setZoomAdj((z) => clamp(z + d, 0.5, 1.9))}
+        showZoom={!isMobile}
+      />
+
+      <Board
+        ref={viewportRef}
+        plateRef={plateRef}
+        notes={notes}
+        board={board}
+        scale={scale}
+        scaleRef={scaleRef}
+        isMobile={isMobile}
+        theme={theme}
+        filter={filter}
+        dropping={dropping}
+        onMove={moveNote}
+        onOpen={setOpenId}
+        onRemove={removeNote}
+        onFront={bringToFront}
+        {...dnd}
+      />
+
+      <motion.button
+        className="fab"
+        onClick={() => {
+          setSeedImage(null)
+          setComposerOpen(true)
+        }}
+        initial={{ opacity: 0, y: 30, scale: 0.8 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ delay: 0.35, type: 'spring', stiffness: 320, damping: 20 }}
+        whileHover={{ scale: 1.05, y: -3 }}
+        whileTap={{ scale: 0.95 }}
+      >
+        <span className="plus">
+          <IconPlus />
+        </span>
+        get it out of your head
+      </motion.button>
+
+      <AnimatePresence>
+        {composerOpen && (
+          <motion.div
+            className="backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            onClick={() => setComposerOpen(false)}
+          >
+            <Composer
+              open={composerOpen}
+              seedImage={seedImage}
+              onClose={() => setComposerOpen(false)}
+              onPin={handlePin}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {openNote && (
+          <motion.div
+            className="backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            onClick={() => setOpenId(null)}
+          >
+            <NoteViewer
+              note={openNote}
+              template={templateOf(openNote.kind, openNote.template)}
+              category={CATEGORY_BY_ID[openNote.category] || CATEGORY_BY_ID.thought}
+              onClose={() => setOpenId(null)}
+              onRemove={removeNote}
+              onUpdate={updateNote}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key={toast.id}
+            className="toast"
+            initial={{ opacity: 0, y: 20, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+          >
+            {toast.msg}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          addImageFiles(e.target.files)
+          e.target.value = ''
+        }}
+      />
+    </div>
+  )
+}
