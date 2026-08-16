@@ -15,6 +15,7 @@ export default function NotePaper({
   editable = false,
   onTextChange,
   placeholder,
+  autoFocus = false,
 }) {
   const inputRef = useRef(null)
   const text = note.text ?? ''
@@ -28,21 +29,28 @@ export default function NotePaper({
     el.style.height = `${el.scrollHeight}px`
   }, [text, template.id, editable])
 
-  const Text = ({ className, children }) => {
+  /**
+   * Builds the text field. Deliberately a plain function rather than a nested
+   * component: declaring a component inside a render makes React treat it as a
+   * new type on every keystroke, which remounts the textarea and drops the
+   * caret. Calling a function just returns elements, so the node survives.
+   */
+  const textField = (children) => {
     if (editable) {
       return (
         <textarea
           ref={inputRef}
-          className={`note-text paper-input ${className || ''}`}
+          className="note-text paper-input"
           value={text}
           rows={1}
+          autoFocus={autoFocus}
           placeholder={placeholder ?? template.placeholder}
           onChange={(e) => onTextChange?.(e.target.value)}
           onPointerDown={(e) => e.stopPropagation()}
         />
       )
     }
-    return <div className={`note-text ${className || ''}`}>{children ?? text}</div>
+    return <div className="note-text">{children ?? text}</div>
   }
 
   const clipStyle = {}
@@ -56,12 +64,12 @@ export default function NotePaper({
     switch (template.id) {
       /* ------------------------------------------------------ written */
       case 'sticky':
-        return <Text />
+        return textField()
 
       case 'index':
         return (
           <>
-            <Text />
+            {textField()}
             <div className="note-meta">
               {stamp.dd}.{stamp.mm}.{stamp.yy}
             </div>
@@ -89,7 +97,7 @@ export default function NotePaper({
             </div>
             <div className="rc-title">Guest Check</div>
             <div className="rc-rule" />
-            <Text />
+            {textField()}
             <div className="rc-foot">
               <span>thank you</span>
               <span>please come again</span>
@@ -110,14 +118,14 @@ export default function NotePaper({
                   {stamp.dd} · {stamp.mm}
                 </span>
               </div>
-              <Text />
+              {textField()}
               <div className="tk-checks" />
             </div>
           </>
         )
 
       case 'torn':
-        return <Text />
+        return textField()
 
       case 'letter': {
         const cut = text.search(/[.!?\n]/)
@@ -125,10 +133,12 @@ export default function NotePaper({
         const rest = cut > 0 ? text.slice(cut + 1) : text
         return (
           <>
-            <Text>
-              {lead && <span className="hl">{lead}</span>}
-              {rest}
-            </Text>
+            {textField(
+              <>
+                {lead && <span className="hl">{lead}</span>}
+                {rest}
+              </>
+            )}
             <span className="lt-mark">{category.glyph}</span>
           </>
         )
@@ -139,7 +149,7 @@ export default function NotePaper({
           <div className="st-inner">
             <span className="st-val">{stamp.dd}·{stamp.mm}</span>
             <div className="st-country">from my head</div>
-            <Text />
+            {textField()}
           </div>
         )
 
@@ -150,7 +160,7 @@ export default function NotePaper({
               <b>HELLO</b>
               <span>MY THOUGHT IS</span>
             </div>
-            <Text />
+            {textField()}
           </>
         )
 
@@ -198,7 +208,7 @@ export default function NotePaper({
         )
 
       default:
-        return <Text />
+        return textField()
     }
   })()
 

@@ -38,6 +38,11 @@ const row = {
    all of them had reported back. The object keeps the teardown to one element. */
 const sheetExit = { opacity: 0, y: 24, scale: 0.96, transition: { duration: 0.18 } }
 
+/* Put the caret straight in the paper on desktop. On a phone that would throw
+   the keyboard up over the sheet before you've even seen it, so let them tap. */
+const hasPointer =
+  typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches
+
 /**
  * The write-it-down sheet. The preview on the right is the real note component,
  * so when you hit "pin it" we can hand its screen rect to the board and let the
@@ -264,6 +269,7 @@ export default function Composer({ open, onClose, onPin, seedImage }) {
                 category={category}
                 editable
                 onTextChange={setText}
+                autoFocus={hasPointer}
               />
               {mode === 'write' && (
                 <span className={`char-count ${over ? 'over' : ''}`}>
