@@ -373,6 +373,15 @@
   display: none;
 }
 
+/* The paper list outgrew a single line once the collage papers landed, and a
+   sideways scroller with no visible bar just hides half the drawer. Let it
+   wrap — .composer-left already scrolls if the panel runs out of room. */
+.tpl-row.wrap {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  gap: 7px 6px;
+}
+
 .tpl-btn {
   flex: 0 0 auto;
   padding: 7px 13px;

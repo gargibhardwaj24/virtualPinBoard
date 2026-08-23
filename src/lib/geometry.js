@@ -96,6 +96,10 @@ const TEXT_HEIGHTS = {
   letter: 174,
   stamp: 164,
   label: 138,
+  gingham: 244,
+  bloom: 252,
+  doily: 238,
+  poster: 268,
 }
 
 export function estimateHeight(template, note) {

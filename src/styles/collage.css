@@ -1,0 +1,370 @@
+/* ============================================================
+   pinterest papers
+   ------------------------------------------------------------
+   The scrapbook end of the stationery drawer. Where the other
+   templates are one sheet of something, these are a *stack*:
+
+     .pp-mat      the printed backing card, absolute, behind
+     .bl-blush    optional middle layers, absolute
+     .pp-sheet    the paper you write on — in the flow, so it is
+                  what actually gives the note its height
+     .pp-sticker  the things glued over the seams
+
+   Nothing here is a photograph. Every check, scallop, petal and
+   crease is CSS or inline SVG, which is what lets a collage stay
+   crisp at 1.8× board zoom, cost nothing in the saved blob, and
+   still take its colour from the note's mood.
+
+   Loaded after ui.css on purpose: `.note.is-preview .paper` sets
+   a box-shadow over there, and the collage has to win that.
+   ============================================================ */
+
+.paper.pp {
+  padding: 0;
+  background: transparent;
+  /* layers overhang each other — that overhang is the whole look */
+  overflow: visible;
+}
+
+/* Each layer casts its own shadow, so the one around the bounding
+   box has to go or the collage flattens back into a rectangle. */
+.note .paper.pp,
+.note.is-preview .paper.pp {
+  box-shadow: none;
+}
+
+/* grain belongs to each layer here, not to one sheet over the top */
+.paper.pp::after {
+  content: none;
+}
+
+.pp-mat {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 2px;
+}
+
+.pp-sheet {
+  position: relative;
+  z-index: 1;
+}
+
+.pp-mat::after,
+.pp-sheet::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--grain);
+  background-size: 150px 150px;
+  opacity: 0.08;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.pp-sticker {
+  position: absolute;
+  z-index: 3;
+  line-height: 0;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------ 09 · gingham note
+
+   A page ripped out of a notebook, dropped on a gingham mat. The
+   check is mixed from the mood's accent, so a to-do lands on the
+   blue one off the inspo board and a feeling lands on pink. */
+
+/* The asymmetry is the point: the sheet sits high and right on the mat,
+   so the check shows as a wide margin down the left and along the bottom
+   while the paper itself hangs over the top edge. */
+.tpl-gingham .paper.pp {
+  padding: 22px 16px 34px 6px;
+}
+
+.gg-mat {
+  /* the mat starts lower than the sheet, so the paper overhangs it */
+  inset: 30px 0 0 0;
+  --check: color-mix(in srgb, var(--accent) 58%, transparent);
+  background-color: #fcfaf2;
+  background-image:
+    linear-gradient(90deg, transparent 0 50%, var(--check) 50%),
+    linear-gradient(180deg, transparent 0 50%, var(--check) 50%);
+  background-size: 24px 24px;
+  box-shadow: 0 1px 2px rgba(74, 46, 20, 0.2), 0 8px 16px rgba(74, 46, 20, 0.18);
+}
+
+.gg-sheet {
+  margin: 0 -4px 0 30px;
+  padding: 18px 16px 24px 36px;
+  min-height: 176px;
+  transform: rotate(-1.2deg);
+  background-color: #f2ead6;
+  background-image: repeating-linear-gradient(
+    180deg,
+    transparent 0 25px,
+    #a7b6cf 25px 26px
+  );
+  background-position: 0 17px;
+  filter: drop-shadow(0 3px 4px rgba(74, 46, 20, 0.26));
+}
+
+/* punched holes down the margin */
+.gg-holes {
+  position: absolute;
+  left: 11px;
+  top: 34px;
+  width: 13px;
+  height: 152px;
+  background-image: radial-gradient(
+    circle at 50% 6.5px,
+    #8ea4c4 0 4.6px,
+    #d5dfec 4.6px 6.2px,
+    transparent 6.4px
+  );
+  background-size: 13px 40px;
+  background-repeat: repeat-y;
+}
+
+.tpl-gingham .note-text {
+  font-family: var(--font-hand);
+  font-size: 23px;
+  line-height: 26px;
+  color: #4d5769;
+  min-height: 130px;
+}
+
+.gg-charm {
+  left: -6px;
+  bottom: 0;
+  transform: rotate(-16deg);
+  filter: drop-shadow(0 3px 3px rgba(50, 40, 30, 0.38));
+}
+
+/* ------------------------------------------------ 10 · blush collage
+
+   Three papers on a painted board — sage, then blush, then the
+   deckled sheet you write on — with a clip and a lily on top. */
+
+.tpl-bloom .paper.pp {
+  padding: 20px 18px 22px 14px;
+}
+
+.bl-mat {
+  background: radial-gradient(130% 110% at 26% 16%, #eceee4 0%, #dcdfd2 52%, #c9cebf 100%);
+  box-shadow: inset 0 0 0 1px rgba(120, 118, 96, 0.16),
+    0 2px 3px rgba(74, 46, 20, 0.18), 0 10px 20px rgba(74, 46, 20, 0.18);
+}
+
+.bl-blush {
+  position: absolute;
+  z-index: 0;
+  inset: 24px 30px 18px 12px;
+  background: linear-gradient(158deg, #f4d5da 0%, #ecc3cd 60%, #e3b3c0 100%);
+  filter: drop-shadow(0 2px 3px rgba(120, 80, 90, 0.22));
+}
+
+.bl-sheet {
+  margin: 10px 32px 16px 2px;
+  padding: 22px 20px 26px;
+  min-height: 148px;
+  background: linear-gradient(168deg, #fdf7ee 0%, #f6ebdd 100%);
+  filter: drop-shadow(0 3px 4px rgba(94, 66, 48, 0.24));
+}
+
+.tpl-bloom .note-text {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  line-height: 1.44;
+  color: #6d5b52;
+  min-height: 108px;
+}
+
+.bl-clip {
+  top: 14px;
+  right: 34px;
+  transform: rotate(7deg);
+  filter: drop-shadow(0 2px 2px rgba(60, 44, 34, 0.34));
+}
+
+.bl-lily {
+  right: -16px;
+  bottom: -14px;
+  transform: rotate(6deg);
+  filter: drop-shadow(0 3px 4px rgba(120, 70, 90, 0.3));
+}
+
+/* ------------------------------------------------ 11 · lace doily
+
+   The scallops are four bands of overlapping circles — one per
+   edge — with a solid rectangle inset behind them, which is far
+   cheaper than masking and lets the drop-shadow follow the actual
+   lace outline. The eyelets are the same four bands again, tiny. */
+
+.tpl-doily .paper.pp {
+  padding: 32px 28px 34px;
+}
+
+.dy-lace {
+  --lace: #fdf6e4;
+  --sc: 15px;
+  background-image:
+    radial-gradient(circle var(--sc) at 50% var(--sc), var(--lace) 97%, transparent 100%),
+    radial-gradient(circle var(--sc) at 50% calc(100% - var(--sc)), var(--lace) 97%, transparent 100%),
+    radial-gradient(circle var(--sc) at var(--sc) 50%, var(--lace) 97%, transparent 100%),
+    radial-gradient(circle var(--sc) at calc(100% - var(--sc)) 50%, var(--lace) 97%, transparent 100%),
+    linear-gradient(var(--lace), var(--lace));
+  background-size: 26px 100%, 26px 100%, 100% 26px, 100% 26px,
+    calc(100% - 30px) calc(100% - 30px);
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y, no-repeat;
+  background-position: 0 0, 0 100%, 0 0, 100% 0, center;
+  filter: drop-shadow(0 2px 2px rgba(74, 46, 20, 0.2))
+    drop-shadow(0 9px 16px rgba(74, 46, 20, 0.2));
+}
+
+/* the grain overlay is a full rectangle, which would fill in the
+   scallops and undo all of the above */
+.dy-lace::after {
+  content: none;
+}
+
+.dy-lace::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle 2.4px at 50% 15px, rgba(124, 98, 60, 0.38) 98%, transparent 100%),
+    radial-gradient(circle 2.4px at 50% calc(100% - 15px), rgba(124, 98, 60, 0.38) 98%, transparent 100%),
+    radial-gradient(circle 2.4px at 15px 50%, rgba(124, 98, 60, 0.38) 98%, transparent 100%),
+    radial-gradient(circle 2.4px at calc(100% - 15px) 50%, rgba(124, 98, 60, 0.38) 98%, transparent 100%);
+  background-size: 13px 100%, 13px 100%, 100% 13px, 100% 13px;
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-position: 0 0, 0 100%, 0 0, 100% 0;
+}
+
+.dy-card {
+  padding: 22px 20px 26px;
+  min-height: 138px;
+  background:
+    repeating-linear-gradient(90deg, rgba(186, 158, 112, 0.07) 0 1px, transparent 1px 13px),
+    linear-gradient(180deg, #fffdf3 0%, #f7efdb 100%);
+  box-shadow: inset 0 0 0 1px rgba(160, 130, 86, 0.28), 0 1px 2px rgba(90, 66, 36, 0.16);
+}
+
+.tpl-doily .note-text {
+  font-family: var(--font-hand);
+  font-size: 23px;
+  line-height: 1.24;
+  color: #6a5636;
+  min-height: 96px;
+}
+
+.dy-buttons {
+  top: 2px;
+  left: 8px;
+  display: flex;
+  align-items: flex-end;
+  filter: drop-shadow(0 2px 2px rgba(70, 50, 26, 0.32));
+}
+.dy-buttons > :last-child {
+  transform: translate(-7px, 9px) rotate(12deg);
+}
+
+.dy-stars {
+  top: 0;
+  right: 8px;
+  display: flex;
+  align-items: flex-start;
+  filter: drop-shadow(0 2px 2px rgba(70, 50, 26, 0.3));
+}
+.dy-stars > :first-child {
+  transform: translate(11px, 12px) rotate(-14deg);
+}
+.dy-stars > :last-child {
+  transform: rotate(9deg);
+}
+
+.dy-bow {
+  left: 12px;
+  bottom: -8px;
+  transform: rotate(-6deg);
+  filter: drop-shadow(0 3px 3px rgba(70, 50, 26, 0.32));
+}
+
+/* ------------------------------------------------ 12 · poster board
+
+   Crumpled kraft with a painted white edge, taped to a navy board,
+   held up by two hands while something yellow goes off behind it. */
+
+.tpl-poster .paper.pp {
+  padding: 26px 18px 30px;
+}
+
+.po-mat {
+  background: linear-gradient(180deg, #40477a 0%, #343b64 100%);
+  box-shadow: 0 2px 3px rgba(28, 28, 56, 0.3), 0 10px 20px rgba(40, 40, 70, 0.32);
+}
+
+.po-sheet {
+  margin: 4px 6px 8px;
+  padding: 22px 18px 28px;
+  min-height: 164px;
+  transform: rotate(-0.9deg);
+  background:
+    radial-gradient(120% 90% at 30% 12%, rgba(255, 246, 220, 0.2), transparent 66%),
+    linear-gradient(162deg, #d6c39a 0%, #c7b284 55%, #b6a170 100%);
+  /* the ring is the rough painted border in the original */
+  box-shadow: 0 0 0 5px rgba(248, 245, 236, 0.94), 0 5px 10px rgba(20, 20, 40, 0.42);
+}
+
+/* creases */
+.po-sheet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(118deg, rgba(255, 252, 240, 0.2) 0%, transparent 22%),
+    linear-gradient(-58deg, rgba(86, 66, 38, 0.2) 0%, transparent 26%),
+    linear-gradient(200deg, rgba(255, 252, 240, 0.15) 0%, transparent 18%),
+    linear-gradient(28deg, rgba(86, 66, 38, 0.16) 0%, transparent 30%);
+}
+
+.tpl-poster .note-text {
+  font-family: var(--font-cute);
+  font-weight: 700;
+  font-size: 25px;
+  line-height: 1.16;
+  color: #39301f;
+  min-height: 118px;
+}
+
+.po-burst-a {
+  top: -8px;
+  left: -12px;
+  transform: rotate(-8deg);
+}
+.po-burst-b {
+  right: -14px;
+  bottom: 6px;
+  transform: rotate(12deg);
+}
+.po-mega {
+  top: -10px;
+  right: -8px;
+  transform: rotate(8deg);
+  filter: drop-shadow(0 2px 3px rgba(20, 20, 40, 0.4));
+}
+
+.po-hand {
+  top: 44%;
+  filter: drop-shadow(0 2px 3px rgba(20, 20, 40, 0.45));
+}
+.po-hand-l {
+  left: 2px;
+}
+.po-hand-r {
+  right: 2px;
+  transform: scaleX(-1);
+}

@@ -143,6 +143,54 @@ export const TEXT_TEMPLATES = [
     placeholder: 'hello, my name is…',
     tape: 'tape-1',
   },
+
+  /* ---------------------------------------------- pinterest papers
+     Collage sheets rather than single pieces of stationery: a printed
+     mat, torn paper layered on top, and stickers glued over the seam.
+     `collage: true` is what tells NotePaper to build the stack and the
+     stylesheet to stop treating the paper as one flat rectangle. They
+     are `clipped` too, because the layers overhang each other and a
+     box-shadow around the bounding box would give the game away. */
+  {
+    id: 'gingham',
+    label: 'gingham',
+    w: 274,
+    maxChars: 150,
+    placeholder: 'torn out of my notebook',
+    tape: 'pin',
+    collage: true,
+    clipped: true,
+  },
+  {
+    id: 'bloom',
+    label: 'blush collage',
+    w: 286,
+    maxChars: 200,
+    placeholder: 'something soft to say…',
+    tape: 'clip',
+    collage: true,
+    clipped: true,
+  },
+  {
+    id: 'doily',
+    label: 'lace doily',
+    w: 292,
+    maxChars: 170,
+    placeholder: 'pretty enough to keep',
+    tape: 'pin',
+    collage: true,
+    clipped: true,
+  },
+  {
+    id: 'poster',
+    label: 'poster board',
+    w: 258,
+    maxChars: 110,
+    placeholder: 'say it loud',
+    tape: 'tape-1',
+    collage: true,
+    clipped: true,
+  },
 ]
 
 export const TEXT_TEMPLATE_BY_ID = Object.fromEntries(TEXT_TEMPLATES.map((t) => [t.id, t]))

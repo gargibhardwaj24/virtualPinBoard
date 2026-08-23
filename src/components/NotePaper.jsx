@@ -1,5 +1,16 @@
 import { useEffect, useRef } from 'react'
 import { formatStamp, zigzagPath, tornPath } from '../lib/utils'
+import { Paperclip } from './Icons'
+import {
+  Bow,
+  Burst,
+  Button,
+  FabricStar,
+  HandGrip,
+  Lily,
+  Megaphone,
+  StarCharm,
+} from './Stickers'
 
 /**
  * Renders the *paper* of a note — the bit that looks like stationery.
@@ -55,10 +66,13 @@ export default function NotePaper({
 
   const clipStyle = {}
   let paperClass = ''
+  const seed = note.seed || 3
 
   if (template.id === 'receipt') clipStyle.clipPath = zigzagPath(16, 2.4)
-  if (template.id === 'torn') clipStyle.clipPath = tornPath(note.seed || 3)
+  if (template.id === 'torn') clipStyle.clipPath = tornPath(seed)
   if (template.id === 'stamp' || template.id === 'photostamp') paperClass = 'perforated'
+  // Collage papers keep their own layered shadows, so the outer sheet steps back.
+  if (template.collage) paperClass = 'pp'
 
   const body = (() => {
     switch (template.id) {
@@ -161,6 +175,86 @@ export default function NotePaper({
               <span>MY THOUGHT IS</span>
             </div>
             {textField()}
+          </>
+        )
+
+      /* ---------------------------------------------- pinterest papers
+         Each of these is a stack rather than a sheet: `.pp-mat` is the
+         printed backing, `.pp-sheet` is the paper you actually write on
+         (in the flow, so it sizes the note), and `.pp-sticker`s are glued
+         over the top. The torn edges are cut from the same generator the
+         plain torn page uses, offset per layer so no two rips line up. */
+
+      case 'gingham':
+        return (
+          <>
+            <div className="pp-mat gg-mat" />
+            <div className="pp-sheet gg-sheet" style={{ clipPath: tornPath(seed) }}>
+              <span className="gg-holes" />
+              {textField()}
+            </div>
+            <span className="pp-sticker gg-charm">
+              <StarCharm size={54} />
+            </span>
+          </>
+        )
+
+      case 'bloom':
+        return (
+          <>
+            <div className="pp-mat bl-mat" />
+            <div className="bl-blush" style={{ clipPath: tornPath(seed + 5) }} />
+            <div className="pp-sheet bl-sheet" style={{ clipPath: tornPath(seed + 2) }}>
+              {textField()}
+            </div>
+            <span className="pp-sticker bl-clip">
+              <Paperclip size={24} />
+            </span>
+            <span className="pp-sticker bl-lily">
+              <Lily size={78} />
+            </span>
+          </>
+        )
+
+      case 'doily':
+        return (
+          <>
+            <div className="pp-mat dy-lace" />
+            <div className="pp-sheet dy-card">{textField()}</div>
+            <span className="pp-sticker dy-buttons">
+              <Button size={30} />
+              <Button size={24} gingham />
+            </span>
+            <span className="pp-sticker dy-stars">
+              <FabricStar size={26} color="#E8B93C" edge="#B8891F" />
+              <FabricStar size={34} />
+            </span>
+            <span className="pp-sticker dy-bow">
+              <Bow size={64} />
+            </span>
+          </>
+        )
+
+      case 'poster':
+        return (
+          <>
+            <div className="pp-mat po-mat" />
+            <div className="pp-sheet po-sheet">{textField()}</div>
+            <span className="pp-sticker po-hand po-hand-l">
+              <HandGrip />
+            </span>
+            <span className="pp-sticker po-hand po-hand-r">
+              <HandGrip />
+            </span>
+            <span className="pp-sticker po-burst-a">
+              <Burst size={52} />
+            </span>
+            <span className="pp-sticker po-burst-b">
+              <Burst size={42} />
+            </span>
+            <span className="pp-sticker po-mega">
+              <Megaphone size={40} />
+            </span>
           </>
         )
 

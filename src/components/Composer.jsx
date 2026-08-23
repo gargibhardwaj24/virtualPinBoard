@@ -207,7 +207,7 @@ export default function Composer({ open, onClose, onPin, seedImage }) {
               surprise me ✦
             </button>
           </div>
-          <div className="tpl-row">
+          <div className="tpl-row wrap">
             {(mode === 'photo' ? PHOTO_TEMPLATES : TEXT_TEMPLATES).map((t) => (
               <button
                 key={t.id}
