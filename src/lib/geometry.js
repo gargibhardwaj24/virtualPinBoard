@@ -19,16 +19,16 @@ export function boardProfile(viewportWidth) {
 }
 
 /**
- * Scale that fits the board into the visible viewport, clamped to sane bounds.
- *
- * On every device we fit BOTH width and height so the whole board stays in
- * frame and fills the canvas — a single scale factor, no vertical scrolling.
+ * Scale that makes the cork fill the whole board area, like background-size:
+ * cover. We scale by the LARGER of the two ratios so the surface always
+ * reaches every border of the viewport (any overflow is clipped away), instead
+ * of leaving an empty strip of frame around a small, centred board.
  */
 export function fitScale(viewportWidth, viewportHeight, board) {
   if (!viewportWidth || !viewportHeight) return 1
   const byWidth = viewportWidth / board.w
   const byHeight = viewportHeight / board.h
-  return clamp(Math.min(byWidth, byHeight), 0.3, 1.15)
+  return clamp(Math.max(byWidth, byHeight), 0.3, 1.15)
 }
 
 export function clamp(v, lo, hi) {
