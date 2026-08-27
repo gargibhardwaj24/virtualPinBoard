@@ -1,87 +1,28 @@
 /**
- * The board has its own coordinate space so that note positions survive a
- * resize, a device rotation, or the jump between phone and desktop.
+ * The board is now an INFINITE canvas. Notes live in a single world space of
+ * plain pixels; a camera pan/zoom transform decides how that world is shown.
  *
- * Positions are stored normalised (nx, ny in 0..1). Rendering multiplies them
- * back up by the current profile's size, so the same note lands in the same
- * relative spot on a 1500-wide desktop board and a 760-wide phone board — but
- * takes up proportionally more room on the phone, which is what you want when
- * the whole thing is scaled down to fit a 390px screen.
+ * Positions are stored as `x`, `y` in world pixels. Old saved notes used
+ * normalised `nx`/`ny` fractions — those are converted to world pixels on load
+ * (see DEFAULT_W / DEFAULT_H) so nothing breaks.
  */
 
-export const DESKTOP_BOARD = { w: 1520, h: 1020 }
-export const MOBILE_BOARD = { w: 760, h: 1120 }
+/** World size that old normalised positions map onto; also the cork backdrop size. */
+export const DEFAULT_W = 1520
+export const DEFAULT_H = 1020
 
 export const MOBILE_BREAKPOINT = 760
-
-export function boardProfile(viewportWidth) {
-  return viewportWidth < MOBILE_BREAKPOINT ? MOBILE_BOARD : DESKTOP_BOARD
-}
-
-/**
- * Scale that makes the cork fill the whole board area, like background-size:
- * cover. We scale by the LARGER of the two ratios so the surface always
- * reaches every border of the viewport (any overflow is clipped away), instead
- * of leaving an empty strip of frame around a small, centred board.
- */
-export function fitScale(viewportWidth, viewportHeight, board) {
-  if (!viewportWidth || !viewportHeight) return 1
-  const byWidth = viewportWidth / board.w
-  const byHeight = viewportHeight / board.h
-  return clamp(Math.max(byWidth, byHeight), 0.3, 1.15)
-}
 
 export function clamp(v, lo, hi) {
   return Math.min(hi, Math.max(lo, v))
 }
 
-/**
- * Finds a resting place for a new note: sample candidate spots, keep the one
- * furthest from everything already pinned. Cheap, and it produces the pleasant
- * scattered-but-not-overlapping look of a real board.
- */
-export function findSpot(notes, board, size, rng = Math.random) {
-  const pad = 26
-  const w = size.w
-  const h = size.h || size.w
-  const minX = pad
-  const minY = pad + 4
-  const maxX = Math.max(minX, board.w - w - pad)
-  const maxY = Math.max(minY, board.h - h - pad)
-
-  let best = null
-  let bestScore = -Infinity
-
-  for (let i = 0; i < 60; i++) {
-    const x = minX + rng() * (maxX - minX)
-    const y = minY + rng() * (maxY - minY)
-    let score = Infinity
-
-    for (const n of notes) {
-      const nx = n.nx * board.w
-      const ny = n.ny * board.h
-      const dx = Math.abs(nx + (n.w || 220) / 2 - (x + w / 2))
-      const dy = Math.abs(ny + (n.h || 220) / 2 - (y + h / 2))
-      // Overlap-aware distance: negative when the boxes intersect.
-      const gapX = dx - (w + (n.w || 220)) / 2
-      const gapY = dy - (h + (n.h || 220)) / 2
-      score = Math.min(score, Math.max(gapX, gapY))
-    }
-
-    if (score === Infinity) score = 999
-    // A little bias toward the middle so the board fills from the centre out.
-    const centreBias =
-      1 - Math.hypot((x + w / 2) / board.w - 0.5, (y + h / 2) / board.h - 0.5) * 0.9
-    const total = score + centreBias * 40
-
-    if (total > bestScore) {
-      bestScore = total
-      best = { x, y }
-    }
-    if (score > 90) break // good enough, stop early
+/** Migrate a persisted note's normalised position into world pixels. */
+export function toWorld(note) {
+  if (note.nx != null && note.ny != null) {
+    return { x: note.nx * DEFAULT_W, y: note.ny * DEFAULT_H }
   }
-
-  return { nx: best.x / board.w, ny: best.y / board.h }
+  return { x: note.x ?? 0, y: note.y ?? 0 }
 }
 
 /**
@@ -128,24 +69,74 @@ function photoPadding(id) {
   }
 }
 
-/** Lays every note out on a tidy staggered grid, keeping a hand-pinned feel. */
-export function tidyLayout(notes, board) {
+/**
+ * Finds a resting place for a new note on the infinite canvas: sample spots
+ * around the centroid of the existing notes (or the origin when it's empty)
+ * and keep the one furthest from everything already pinned.
+ */
+export function findSpot(notes, size, rng = Math.random) {
+  const w = size.w
+  const h = size.h || size.w
+
+  const cx = notes.length ? notes.reduce((a, n) => a + toWorld(n).x, 0) / notes.length : 0
+  const cy = notes.length ? notes.reduce((a, n) => a + toWorld(n).y, 0) / notes.length : 0
+  const radius = notes.length ? 420 : 160
+
+  let best = null
+  let bestScore = -Infinity
+
+  for (let i = 0; i < 60; i++) {
+    const x = cx + (rng() * 2 - 1) * radius
+    const y = cy + (rng() * 2 - 1) * radius
+
+    let score = Infinity
+    for (const n of notes) {
+      const p = toWorld(n)
+      const dx = Math.abs(p.x + (n.w || 220) / 2 - (x + w / 2))
+      const dy = Math.abs(p.y + (n.h || 220) / 2 - (y + h / 2))
+      const gapX = dx - (w + (n.w || 220)) / 2
+      const gapY = dy - (h + (n.h || 220)) / 2
+      score = Math.min(score, Math.max(gapX, gapY))
+    }
+
+    if (score === Infinity) score = 999
+    const centreBias = 1 - Math.hypot((x + w / 2) - cx, (y + h / 2) - cy) / 1400
+    const total = score + centreBias * 40
+
+    if (total > bestScore) {
+      bestScore = total
+      best = { x, y }
+    }
+    if (score > 90) break
+  }
+
+  return best || { x: cx, y: cy }
+}
+
+/** Lays every note out on a tidy staggered grid in world space. */
+export function tidyLayout(notes) {
   const gap = 22
   const colW = 260
-  const cols = Math.max(1, Math.floor((board.w - gap) / (colW + gap)))
-  const startX = (board.w - (cols * colW + (cols - 1) * gap)) / 2
+  const cols = 5
   const heights = new Array(cols).fill(gap + 8)
+
+  // Anchor the tidy grid near the centre of the existing notes.
+  const cx = notes.length ? notes.reduce((a, n) => a + toWorld(n).x, 0) / notes.length : 0
+  const cy = notes.length ? notes.reduce((a, n) => a + toWorld(n).y, 0) / notes.length : 0
+  const startX = cx - (cols * colW + (cols - 1) * gap) / 2
 
   return notes.map((n, i) => {
     let col = 0
     for (let c = 1; c < cols; c++) if (heights[c] < heights[col]) col = c
-    const x = startX + col * (colW + gap) + (colW - (n.w || 220)) / 2
-    const y = heights[col]
+    const x = startX + col * (colW + gap)
+    const y = cy + heights[col]
     heights[col] += (n.h || 220) + gap
     return {
       ...n,
-      nx: clamp(x, 8, board.w - (n.w || 220) - 8) / board.w,
-      ny: clamp(y, 8, Math.max(8, board.h - 80)) / board.h,
+      x,
+      y,
+      nx: undefined,
+      ny: undefined,
       rot: ((i % 5) - 2) * 1.1,
     }
   })

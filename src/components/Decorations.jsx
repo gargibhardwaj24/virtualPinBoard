@@ -3,14 +3,15 @@ import { motion } from 'framer-motion'
 /**
  * Things printed straight onto the cork — stickers, tape, a hand-lettered
  * title. Purely decorative, sits under every note, never intercepts a pointer.
- * Positions are normalised so the arrangement survives the phone/desktop swap.
+ * Positions are normalised against the world canvas, a fixed world sized
+ * backdrop centred on the origin of the infinite canvas.
  */
-export default function Decorations({ board, isMobile }) {
-  const u = isMobile ? board.w / 760 : board.w / 1520
+export default function Decorations({ world }) {
+  const u = world.w / 1520
   const px = (n) => `${n * u}px`
   const at = (nx, ny) => ({ left: `${nx * 100}%`, top: `${ny * 100}%` })
 
-  const titleSize = isMobile ? 46 : 62
+  const titleSize = 62
 
   return (
     <>
@@ -28,7 +29,7 @@ export default function Decorations({ board, isMobile }) {
 
       <motion.div
         className="deco deco-sub"
-        style={{ ...at(0.037, isMobile ? 0.098 : 0.145), fontSize: px(isMobile ? 22 : 25) }}
+        style={{ ...at(0.037, 0.145), fontSize: px(25) }}
         initial={{ opacity: 0 }}
         animate={{ opacity: 0.92 }}
         transition={{ delay: 0.45, duration: 0.8 }}
@@ -44,7 +45,7 @@ export default function Decorations({ board, isMobile }) {
       <div
         className="deco deco-tape deco-drift"
         style={{
-          ...at(0.14, isMobile ? 0.62 : 0.78),
+          ...at(0.14, 0.78),
           width: px(72),
           height: px(24),
           '--r': '14deg',
@@ -63,13 +64,13 @@ export default function Decorations({ board, isMobile }) {
       </div>
       <div
         className="deco deco-star deco-glow"
-        style={{ ...at(0.055, isMobile ? 0.42 : 0.6), '--r': '9deg', animationDelay: '-2.5s' }}
+        style={{ ...at(0.055, 0.6), '--r': '9deg', animationDelay: '-2.5s' }}
       >
         <Star size={34 * u} fill="#F29BC0" />
       </div>
       <div
         className="deco deco-star deco-drift"
-        style={{ ...at(0.46, isMobile ? 0.9 : 0.88), '--r': '-4deg', animationDelay: '-6s' }}
+        style={{ ...at(0.46, 0.88), '--r': '-4deg', animationDelay: '-6s' }}
       >
         <Star size={26 * u} fill="#9FC0F0" />
       </div>
@@ -77,7 +78,7 @@ export default function Decorations({ board, isMobile }) {
       {/* smiley, straight off the inspo board */}
       <div
         className="deco deco-drift"
-        style={{ ...at(0.72, isMobile ? 0.5 : 0.66), '--r': '7deg', animationDelay: '-8s' }}
+        style={{ ...at(0.72, 0.66), '--r': '7deg', animationDelay: '-8s' }}
       >
         <svg width={44 * u} height={44 * u} viewBox="0 0 44 44">
           <rect x="1" y="1" width="42" height="42" rx="10" fill="#FBE38F" />
@@ -97,7 +98,7 @@ export default function Decorations({ board, isMobile }) {
       <div
         className="deco"
         style={{
-          ...at(isMobile ? 0.78 : 0.955, isMobile ? 0.965 : 0.06),
+          ...at(0.955, 0.06),
           width: px(64),
           height: px(64),
           backgroundImage:

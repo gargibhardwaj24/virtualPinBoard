@@ -2,21 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { animate, motion, useMotionValue } from 'framer-motion'
 import NotePaper from './NotePaper'
 import { Pushpin, Paperclip, IconTrash, IconExpand } from './Icons'
-import { clamp } from '../lib/geometry'
 
 const LAND = { type: 'spring', stiffness: 190, damping: 17, mass: 0.9 }
 const SETTLE = { type: 'spring', stiffness: 260, damping: 22 }
 
 /**
- * One pinned thing. Owns its own drag (pointer events rather than framer's
- * `drag`, because the board sits under a CSS scale transform and we need the
- * pointer delta divided by that scale to keep the paper under the finger).
+ * One pinned thing. Lives in the infinite world-space (pixel coordinates),
+ * nested under a pan/zoom camera. Owns its own drag — pointer deltas are
+ * divided by the current zoom so the paper stays right under the finger.
  */
 export default function Note({
   note,
   template,
   category,
-  board,
   scaleRef,
   muted,
   dustbinRef,
@@ -28,8 +26,8 @@ export default function Note({
   onDragHover,
   onDragEnd,
 }) {
-  const targetX = note.nx * board.w
-  const targetY = note.ny * board.h
+  const targetX = note.x
+  const targetY = note.y
 
   // Start life at the composer's position when this note was just written, so
   // the very first animation is the flight across the screen.
@@ -115,10 +113,9 @@ export default function Note({
     }
     if (!d.moved) return
 
-    const w = ref.current?.offsetWidth || template.w
-    const h = ref.current?.offsetHeight || 200
-    x.set(clamp(d.ox + dx, -w * 0.25, board.w - w * 0.75))
-    y.set(clamp(d.oy + dy, -8, board.h - h * 0.6))
+    // Infinite canvas — no clamped bounds, the note follows the finger freely.
+    x.set(d.ox + dx)
+    y.set(d.oy + dy)
     checkDustbin()
   }
 
@@ -143,7 +140,7 @@ export default function Note({
       onRemove(note.id)
       return
     }
-    onMove(note.id, x.get() / board.w, y.get() / board.h)
+    onMove(note.id, x.get(), y.get())
   }
 
   /* ------------------------------------------------------------ fasteners */
