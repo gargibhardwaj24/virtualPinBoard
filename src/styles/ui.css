@@ -227,6 +227,39 @@
 }
 
 /* ============================================================
+   drag-to-delete dustbin (Instagram-style bottom-center)
+   ============================================================ */
+
+.dustbin {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 99px;
+  color: #fff8ea;
+  background: rgba(58, 40, 22, 0.92);
+  box-shadow: 0 12px 32px rgba(40, 24, 8, 0.45);
+  pointer-events: none;
+}
+.dustbin span {
+  font-family: var(--font-hand);
+  font-size: 17px;
+  white-space: nowrap;
+}
+.dustbin.active {
+  background: #c2495f;
+  box-shadow: 0 12px 36px rgba(150, 40, 60, 0.5), 0 0 0 3px rgba(255, 255, 255, 0.35);
+}
+.dustbin.active span {
+  font-weight: 700;
+}
+
+/* ============================================================
    composer
    ============================================================ */
 

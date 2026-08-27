@@ -5,7 +5,7 @@ import Toolbar from './components/Toolbar'
 import Board from './components/Board'
 import Composer from './components/Composer'
 import NoteViewer from './components/NoteViewer'
-import { IconPlus } from './components/Icons'
+import { IconDustbin, IconPlus } from './components/Icons'
 
 import {
   CATEGORY_BY_ID,
@@ -46,9 +46,12 @@ export default function App() {
   const viewportRef = useRef(null)
   const plateRef = useRef(null)
   const fileRef = useRef(null)
+  const dustbinRef = useRef(null)
   const scaleRef = useRef(1)
   const zTop = useRef(20)
   const dragDepth = useRef(0)
+
+  const [dragNote, setDragNote] = useState(null)
 
   /* ------------------------------------------------------------ geometry */
 
@@ -67,7 +70,7 @@ export default function App() {
 
   const isMobile = size.w < MOBILE_BREAKPOINT
   const board = useMemo(() => boardProfile(size.w), [size.w])
-  const fit = useMemo(() => fitScale(size.w, size.h, board, isMobile), [size, board, isMobile])
+  const fit = useMemo(() => fitScale(size.w, size.h, board), [size, board])
   const scale = clamp(fit * zoomAdj, 0.22, 1.8)
   scaleRef.current = scale
 
@@ -262,6 +265,20 @@ export default function App() {
     [showToast]
   )
 
+  /* ------------------------------------------------ drag-to-delete */
+
+  const beginDrag = useCallback((id) => {
+    setDragNote({ id, over: false })
+  }, [])
+
+  const onDragHover = useCallback((id, over) => {
+    setDragNote((prev) => (prev && prev.id === id ? { ...prev, over } : prev))
+  }, [])
+
+  const endDrag = useCallback(() => {
+    setDragNote(null)
+  }, [])
+
   const updateNote = useCallback((id, patch) => {
     setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch, flight: null } : n)))
   }, [])
@@ -336,12 +353,32 @@ export default function App() {
         theme={theme}
         filter={filter}
         dropping={dropping}
+        dustbinRef={dustbinRef}
         onMove={moveNote}
         onOpen={setOpenId}
         onRemove={removeNote}
         onFront={bringToFront}
+        onDragStart={beginDrag}
+        onDragHover={onDragHover}
+        onDragEnd={endDrag}
         {...dnd}
       />
+
+      <AnimatePresence>
+        {dragNote && (
+          <motion.div
+            ref={dustbinRef}
+            className={`dustbin${dragNote.over ? ' active' : ''}`}
+            initial={{ scale: 0.6, opacity: 0, y: 20 }}
+            animate={{ scale: dragNote.over ? 1.35 : 1, opacity: 1, y: 0 }}
+            exit={{ scale: 0.6, opacity: 0, y: 20 }}
+            transition={{ type: 'spring', stiffness: 340, damping: 20 }}
+          >
+            <IconDustbin width={30} height={30} />
+            <span>{dragNote.over ? 'let go to delete' : 'drag here to delete'}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <motion.button
         className="fab"

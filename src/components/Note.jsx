@@ -19,10 +19,14 @@ export default function Note({
   board,
   scaleRef,
   muted,
+  dustbinRef,
   onMove,
   onOpen,
   onRemove,
   onFront,
+  onDragStart,
+  onDragHover,
+  onDragEnd,
 }) {
   const targetX = note.nx * board.w
   const targetY = note.ny * board.h
@@ -36,6 +40,22 @@ export default function Note({
   const drag = useRef(null)
   const [dragging, setDragging] = useState(false)
   const [landed, setLanded] = useState(!note.flight)
+  const overBin = useRef(false)
+
+  const checkDustbin = () => {
+    const bin = dustbinRef?.current
+    const el = ref.current
+    if (!bin || !el) return
+    const b = bin.getBoundingClientRect()
+    const r = el.getBoundingClientRect()
+    const cx = r.left + r.width / 2
+    const cy = r.top + r.height / 2
+    const hit = cx >= b.left && cx <= b.right && cy >= b.top && cy <= b.bottom
+    if (hit !== overBin.current) {
+      overBin.current = hit
+      onDragHover?.(note.id, hit)
+    }
+  }
 
   /**
    * Drives the paper to wherever it belongs — on arrival, on a board reflow,
@@ -79,6 +99,7 @@ export default function Note({
       id: e.pointerId,
     }
     setDragging(true)
+    overBin.current = false
     onFront(note.id)
   }
 
@@ -88,13 +109,17 @@ export default function Note({
     const s = scaleRef.current || 1
     const dx = (e.clientX - d.px) / s
     const dy = (e.clientY - d.py) / s
-    if (!d.moved && Math.hypot(dx * s, dy * s) > 5) d.moved = true
+    if (!d.moved && Math.hypot(dx * s, dy * s) > 5) {
+      d.moved = true
+      onDragStart?.(note.id)
+    }
     if (!d.moved) return
 
     const w = ref.current?.offsetWidth || template.w
     const h = ref.current?.offsetHeight || 200
     x.set(clamp(d.ox + dx, -w * 0.25, board.w - w * 0.75))
     y.set(clamp(d.oy + dy, -8, board.h - h * 0.6))
+    checkDustbin()
   }
 
   const endDrag = (e) => {
@@ -107,8 +132,15 @@ export default function Note({
     } catch {
       /* pointer already gone */
     }
+    const doomed = overBin.current
+    overBin.current = false
+    onDragEnd?.()
     if (!d.moved) {
       onOpen(note.id)
+      return
+    }
+    if (doomed) {
+      onRemove(note.id)
       return
     }
     onMove(note.id, x.get() / board.w, y.get() / board.h)

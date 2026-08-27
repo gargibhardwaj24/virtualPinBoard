@@ -24,10 +24,14 @@ const Board = forwardRef(function Board(
     filter,
     dropping,
     plateRef,
+    dustbinRef,
     onMove,
     onOpen,
     onRemove,
     onFront,
+    onDragStart,
+    onDragHover,
+    onDragEnd,
     ...dnd
   },
   viewportRef
@@ -78,10 +82,14 @@ const Board = forwardRef(function Board(
                     board={board}
                     scaleRef={scaleRef}
                     muted={filter.size > 0 && !filter.has(note.category)}
+                    dustbinRef={dustbinRef}
                     onMove={onMove}
                     onOpen={onOpen}
                     onRemove={onRemove}
                     onFront={onFront}
+                    onDragStart={onDragStart}
+                    onDragHover={onDragHover}
+                    onDragEnd={onDragEnd}
                   />
                 ))}
               </AnimatePresence>
