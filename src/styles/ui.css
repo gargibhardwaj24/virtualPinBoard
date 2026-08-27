@@ -75,6 +75,9 @@
   transform: translateY(-2px);
   background: rgba(255, 255, 255, 0.85);
 }
+.chip:active {
+  transform: scale(0.96);
+}
 .chip .dot {
   width: 9px;
   height: 9px;
@@ -118,7 +121,7 @@
   color: var(--ui-accent);
 }
 .icon-btn:active {
-  transform: translateY(0) scale(0.94);
+  transform: scale(0.92);
 }
 .icon-btn.on {
   background: #fffdf6;
@@ -148,6 +151,9 @@
 }
 .swatch:hover {
   transform: scale(1.15) rotate(-6deg);
+}
+.swatch:active {
+  transform: scale(1.05);
 }
 .swatch.on {
   box-shadow: 0 0 0 2px var(--ui-panel), 0 0 0 4px var(--ui-accent);
@@ -350,6 +356,9 @@
 .cat-btn:hover {
   transform: translateY(-3px) rotate(-1deg);
 }
+.cat-btn:active {
+  transform: scale(0.96);
+}
 .cat-btn .g {
   font-size: 15px;
   line-height: 1;
@@ -400,6 +409,9 @@
 .tpl-btn:hover {
   transform: translateY(-2px);
 }
+.tpl-btn:active {
+  transform: scale(0.96);
+}
 .tpl-btn.on {
   color: #fffaf0;
   background: #55483b;
@@ -434,6 +446,9 @@
   transform: translateY(-2px);
   box-shadow: 0 10px 24px rgba(140, 44, 70, 0.4);
 }
+.btn-pin:active:not(:disabled) {
+  transform: scale(0.97);
+}
 .btn-pin:disabled {
   filter: grayscale(0.75) opacity(0.5);
   cursor: not-allowed;
@@ -451,6 +466,9 @@
 .btn-ghost:hover {
   transform: translateY(-2px);
   background: #fff;
+}
+.btn-ghost:active {
+  transform: scale(0.97);
 }
 
 .close-x {
@@ -592,6 +610,9 @@
 .viewer .v-actions button:hover {
   transform: translateY(-2px);
   background: #fff;
+}
+.viewer .v-actions button:active {
+  transform: scale(0.97);
 }
 .viewer .v-actions .danger:hover {
   background: #e4576c;
