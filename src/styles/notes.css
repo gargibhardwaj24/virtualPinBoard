@@ -620,8 +620,8 @@
 }
 
 .note-tool {
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -647,7 +647,7 @@
     pointer-events: auto;
   }
   .note-tool {
-    width: 30px;
-    height: 30px;
+    width: 40px;
+    height: 40px;
   }
 }
