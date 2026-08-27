@@ -457,8 +457,8 @@
   position: absolute;
   top: 14px;
   right: 14px;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -674,6 +674,12 @@
   .filters {
     order: 3;
     width: 100%;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+  .chip {
+    scroll-snap-align: start;
   }
   .zoom {
     display: none;
@@ -705,5 +711,29 @@
     bottom: max(14px, env(safe-area-inset-bottom));
     padding: 13px 20px 13px 16px;
     font-size: 15px;
+  }
+
+  /* Bottom sheet drag indicator */
+  .composer::after {
+    content: '';
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(0, 0, 0, 0.15);
+  }
+  .viewer::after {
+    content: '';
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(0, 0, 0, 0.15);
   }
 }
