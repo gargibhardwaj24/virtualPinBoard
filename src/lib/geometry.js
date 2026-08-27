@@ -10,7 +10,7 @@
  */
 
 export const DESKTOP_BOARD = { w: 1520, h: 1020 }
-export const MOBILE_BOARD = { w: 760, h: 1460 }
+export const MOBILE_BOARD = { w: 760, h: 1120 }
 
 export const MOBILE_BREAKPOINT = 760
 
@@ -18,16 +18,17 @@ export function boardProfile(viewportWidth) {
   return viewportWidth < MOBILE_BREAKPOINT ? MOBILE_BOARD : DESKTOP_BOARD
 }
 
-/** Scale that fits the board into the visible viewport, clamped to sane bounds. */
-export function fitScale(viewportWidth, viewportHeight, board, isMobile) {
+/**
+ * Scale that fits the board into the visible viewport, clamped to sane bounds.
+ *
+ * On every device we fit BOTH width and height so the whole board stays in
+ * frame and fills the canvas — a single scale factor, no vertical scrolling.
+ */
+export function fitScale(viewportWidth, viewportHeight, board) {
   if (!viewportWidth || !viewportHeight) return 1
   const byWidth = viewportWidth / board.w
-  if (isMobile) {
-    // Phones scroll vertically — fit the width and let the board run long.
-    return clamp(byWidth, 0.3, 1)
-  }
   const byHeight = viewportHeight / board.h
-  return clamp(Math.min(byWidth, byHeight), 0.4, 1.15)
+  return clamp(Math.min(byWidth, byHeight), 0.3, 1.15)
 }
 
 export function clamp(v, lo, hi) {
