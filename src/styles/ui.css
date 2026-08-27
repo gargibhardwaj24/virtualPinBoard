@@ -757,4 +757,24 @@
     border-radius: 2px;
     background: rgba(0, 0, 0, 0.15);
   }
+
+  /* Better typography hierarchy on mobile */
+  .composer h2 {
+    font-size: 22px;
+  }
+  .field-label {
+    font-size: 11px;
+  }
+  .btn-pin {
+    font-size: 15px;
+    padding: 13px 18px;
+  }
+  .btn-ghost {
+    font-size: 14px;
+    padding: 13px 16px;
+  }
+  .toast {
+    font-size: 13px;
+    padding: 10px 16px;
+  }
 }
