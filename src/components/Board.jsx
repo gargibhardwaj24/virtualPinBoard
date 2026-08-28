@@ -86,6 +86,7 @@ const Board = forwardRef(function Board(
   const onPointerDown = (e) => {
     if (e.button === 1 || e.button === 2) return
     if (e.target.closest('.note')) return
+    e.preventDefault()
     e.currentTarget.setPointerCapture?.(e.pointerId)
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     setPanning(true)
@@ -144,8 +145,8 @@ const Board = forwardRef(function Board(
   return (
     <div className="board-stage">
       <div className={`board-frame theme-${theme}`}>
-        <div
-          className={`board-viewport${panning ? ' is-panning' : ''}`}
+      <div
+        className={`board-viewport${panning ? ' is-panning' : ''}`}
           ref={viewportRef}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -158,20 +159,8 @@ const Board = forwardRef(function Board(
             ref={plateRef}
             style={{ x: camX, y: camY, scale: camScale }}
           >
-            {/* world-anchored backdrop: vignette + printed decorations */}
-            <div
-              className="board-world"
-              style={{
-                position: 'absolute',
-                left: -DEFAULT_W / 2,
-                top: -DEFAULT_H / 2,
-                width: DEFAULT_W,
-                height: DEFAULT_H,
-              }}
-            >
-              <div className="board-vignette" />
-              <Decorations world={{ w: DEFAULT_W, h: DEFAULT_H }} />
-            </div>
+            <div className="board-cork" aria-hidden="true" />
+            <Decorations camX={camX} camY={camY} camScale={camScale} />
 
             <AnimatePresence>
               {notes.map((note) => (
@@ -207,6 +196,7 @@ const Board = forwardRef(function Board(
               <IconArrowDown className="arrow" />
             </motion.div>
           )}
+
         </div>
 
         <AnimatePresence>

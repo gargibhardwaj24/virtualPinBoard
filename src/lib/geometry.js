@@ -114,45 +114,99 @@ export function findSpot(notes, size, rng = Math.random) {
 }
 
 /**
- * Lays every note out on a tidy grid in world space.
+ * Arranges every note starting from the CENTRE and spiralling outward, so the
+ * pile grows roundly into every side rather than a column stack from the top.
  *
- * Each column reserves a slot exactly as wide as the widest note, so papers of
- * differing widths (stamp 190 … index card 300) can never overlap a neighbour.
- * The whole grid is centred horizontally inside the world and anchored below
- * the heading film, so nothing strays off the board or covers the title.
+ * The centre (opts.cx / opts.cy) is the point the user is currently looking at
+ * — the camera centre — so the fresh tidy appears exactly where they're
+ * looking. Each note is placed at the first spot on an Archimedean spiral
+ * where it doesn't overlap anything already laid down, and it stays inside the
+ * visible viewport (opts.vpw / opts.vph in world px) whenever there's room.
  */
-export function tidyLayout(notes) {
+export function tidyLayout(notes, opts = {}) {
   if (!notes.length) return notes
 
   const gap = 26
-  const margin = 70
-  const maxW = Math.max(...notes.map((n) => n.w || 220), 60)
-  const colW = maxW + gap
+  const worldPerPx = opts.scale > 0 ? 1 / opts.scale : 1
+  const vw = (opts.vpw || DEFAULT_W) * worldPerPx
+  const vh = (opts.vph || DEFAULT_H) * worldPerPx
+  const cx = opts.cx != null ? opts.cx : 0
+  const cy = opts.cy != null ? opts.cy : 0
 
-  // How many equal-width columns fit within the world, never more than notes.
-  const avail = DEFAULT_W - margin * 2
-  const cols = Math.max(1, Math.min(notes.length, Math.floor(avail / colW)))
+  const viewL = cx - vw / 2
+  const viewT = cy - vh / 2
+  const viewR = cx + vw / 2
+  const viewB = cy + vh / 2
 
-  // Reserve the top strip for the heading film, then centre the grid.
-  const topY = 250
-  const usedW = cols * colW - gap
-  const startX = margin + (avail - usedW) / 2
+  const placed = []
+  const out = []
 
-  const heights = new Array(cols).fill(0)
+  const overlaps = (x, y, w, h) =>
+    placed.some(
+      (p) =>
+        Math.max(0, Math.min(x + w, p.x + p.w) - Math.max(x, p.x)) > 1 &&
+        Math.max(0, Math.min(y + h, p.y + p.h) - Math.max(y, p.y)) > 1
+    )
 
-  return notes.map((n, i) => {
-    let col = 0
-    for (let c = 1; c < cols; c++) if (heights[c] < heights[col]) col = c
-    const x = startX + col * colW
-    const y = topY + heights[col]
-    heights[col] += (n.h || 220) + gap
-    return {
+  // Estimate the largest on-screen radius we may need to search: half the
+  // viewport diagonal plus one note-sized margin. Beyond this the viewport is
+  // genuinely full and we fall back to the nearest overlapping spot.
+  const maxR = Math.hypot(vw, vh) / 2 + Math.max(...notes.map((n) => Math.max(n.w || 220, n.h || 220))) + gap
+
+  // Ring packing: each note is placed on the first concentric ring (spaced by
+  // ringStep) at the first angle where it fits, scanning rings outward from the
+  // centre. This yields a dense, round pile that fills every side, not a column.
+  const ANGLE_STEP = 0.12
+
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i]
+    const w = n.w || 220
+    const h = n.h || 220
+    const ringStep = Math.min(h, 220) + gap
+
+    let foundView = null
+    let bestFree = null
+    let bestFreeDist = Infinity
+    let bestOverlap = null
+    let bestOverlapDist = Infinity
+
+    outer: for (let rad = 0; rad <= maxR; rad += ringStep) {
+      for (let a = 0; a < 2 * Math.PI; a += ANGLE_STEP) {
+        const x = cx + Math.cos(a) * rad - w / 2
+        const y = cy + Math.sin(a) * rad - h / 2
+        const d = Math.hypot(x + w / 2 - cx, y + h / 2 - cy)
+        const inView = x >= viewL && y >= viewT && x + w <= viewR && y + h <= viewB
+
+        if (!overlaps(x, y, w, h)) {
+          if (inView) {
+            foundView = { x, y }
+            break outer
+          }
+          if (d < bestFreeDist) {
+            bestFreeDist = d
+            bestFree = { x, y }
+          }
+        } else if (d < bestOverlapDist) {
+          bestOverlapDist = d
+          bestOverlap = { x, y }
+        }
+      }
+    }
+
+    const spot = foundView || bestFree || bestOverlap || { x: cx - w / 2, y: cy - h / 2 }
+    const sx = spot.x
+    const sy = spot.y
+
+    placed.push({ x: sx, y: sy, w, h })
+    out.push({
       ...n,
-      x,
-      y,
+      x: Math.round(sx),
+      y: Math.round(sy),
       nx: undefined,
       ny: undefined,
-      rot: ((i % 5) - 2) * 1.1,
-    }
-  })
+      rot: ((i % 3) - 1) * 0.7,
+    })
+  }
+
+  return out
 }

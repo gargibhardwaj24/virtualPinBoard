@@ -23,6 +23,8 @@ import {
   TEXT_TEMPLATE_BY_ID,
 } from './lib/constants'
 import {
+  DEFAULT_H,
+  DEFAULT_W,
   estimateHeight,
   findSpot,
   MOBILE_BREAKPOINT,
@@ -74,26 +76,36 @@ export default function App() {
   useMotionValueEvent(camY, 'change', () => (cameraRef.current.y = camY.get()))
 
   const [size, setSize] = useState({ w: 1200, h: 700 })
+  const measuredRef = useRef(false)
 
-  // Centre the world origin once we know the viewport size.
-  useEffect(() => {
-    if (!size.w || !size.h) return
-    camX.set(size.w / 2)
-    camY.set(size.h / 2)
-    keepCameraSync()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [size.w, size.h])
-
+  // Measure the real viewport before fitting the camera, otherwise the fit
+  // below would run against the initial placeholder size (1200×700) and the
+  // board would open zoomed in.
   useLayoutEffect(() => {
     const el = viewportRef.current
     if (!el) return
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect
+      measuredRef.current = true
       setSize({ w: width, h: height })
     })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+
+  // On first real measurement, fit the whole board into view (fully zoomed
+  // out). Runs only once so resizing the window never yanks the camera out
+  // from under the user.
+  useEffect(() => {
+    if (!measuredRef.current || !size.w || !size.h) return
+    measuredRef.current = false
+    const fit = Math.min(size.w / DEFAULT_W, size.h / DEFAULT_H) * 0.92
+    camScale.set(fit)
+    camX.set(size.w / 2)
+    camY.set(size.h / 2)
+    keepCameraSync()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size.w, size.h])
 
   const isMobile = size.w < MOBILE_BREAKPOINT
 
@@ -299,7 +311,14 @@ export default function App() {
   }, [])
 
   const tidy = () => {
-    setNotes((prev) => tidyLayout(prev))
+    const cam = cameraRef.current
+    const s = cam.scale || 1
+    // The world point currently sitting under the viewport's centre, so the
+    // freshly tidied grid lands exactly where the user is looking — never
+    // somewhere off-screen.
+    const cx = (size.w / 2 - cam.x) / s
+    const cy = (size.h / 2 - cam.y) / s
+    setNotes((prev) => tidyLayout(prev, { cx, cy, vpw: size.w, vph: size.h, scale: s }))
     showToast('straightened up')
   }
 
