@@ -11,9 +11,6 @@ export default function Toolbar({
   onTheme,
   onTidy,
   onAddImage,
-  zoom,
-  onZoom,
-  showZoom,
 }) {
   const [palette, setPalette] = useState(false)
 
@@ -50,18 +47,6 @@ export default function Toolbar({
       <div className="spacer" />
 
       <div className="tools">
-        {showZoom && (
-          <div className="zoom">
-            <button onClick={() => onZoom(-0.1)} aria-label="zoom out">
-              –
-            </button>
-            <span>{Math.round(zoom * 100)}%</span>
-            <button onClick={() => onZoom(0.1)} aria-label="zoom in">
-              +
-            </button>
-          </div>
-        )}
-
         <button className="icon-btn" onClick={onAddImage} title="pin a photo">
           <IconImage />
         </button>

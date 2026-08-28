@@ -16,6 +16,16 @@ export const IconTrash = (p) => (
   </svg>
 )
 
+/** Big, filled dustbin used by the drag-to-delete zone. */
+export const IconDustbin = (p) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" {...p}>
+    <path d="M4 7h16" />
+    <path d="M9.5 7V5.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7" />
+    <path d="M6.5 7l.8 12a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9l.8-12" />
+    <path d="M10 11v6M14 11v6" />
+  </svg>
+)
+
 export const IconImage = (p) => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" {...p}>
     <rect x="3" y="4.5" width="18" height="15" rx="2.5" />

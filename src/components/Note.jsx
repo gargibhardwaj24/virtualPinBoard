@@ -2,30 +2,32 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { animate, motion, useMotionValue } from 'framer-motion'
 import NotePaper from './NotePaper'
 import { Pushpin, Paperclip, IconTrash, IconExpand } from './Icons'
-import { clamp } from '../lib/geometry'
 
 const LAND = { type: 'spring', stiffness: 190, damping: 17, mass: 0.9 }
 const SETTLE = { type: 'spring', stiffness: 260, damping: 22 }
 
 /**
- * One pinned thing. Owns its own drag (pointer events rather than framer's
- * `drag`, because the board sits under a CSS scale transform and we need the
- * pointer delta divided by that scale to keep the paper under the finger).
+ * One pinned thing. Lives in the infinite world-space (pixel coordinates),
+ * nested under a pan/zoom camera. Owns its own drag — pointer deltas are
+ * divided by the current zoom so the paper stays right under the finger.
  */
 export default function Note({
   note,
   template,
   category,
-  board,
   scaleRef,
   muted,
+  dustbinRef,
   onMove,
   onOpen,
   onRemove,
   onFront,
+  onDragStart,
+  onDragHover,
+  onDragEnd,
 }) {
-  const targetX = note.nx * board.w
-  const targetY = note.ny * board.h
+  const targetX = note.x
+  const targetY = note.y
 
   // Start life at the composer's position when this note was just written, so
   // the very first animation is the flight across the screen.
@@ -36,6 +38,22 @@ export default function Note({
   const drag = useRef(null)
   const [dragging, setDragging] = useState(false)
   const [landed, setLanded] = useState(!note.flight)
+  const overBin = useRef(false)
+
+  const checkDustbin = () => {
+    const bin = dustbinRef?.current
+    const el = ref.current
+    if (!bin || !el) return
+    const b = bin.getBoundingClientRect()
+    const r = el.getBoundingClientRect()
+    const cx = r.left + r.width / 2
+    const cy = r.top + r.height / 2
+    const hit = cx >= b.left && cx <= b.right && cy >= b.top && cy <= b.bottom
+    if (hit !== overBin.current) {
+      overBin.current = hit
+      onDragHover?.(note.id, hit)
+    }
+  }
 
   /**
    * Drives the paper to wherever it belongs — on arrival, on a board reflow,
@@ -79,6 +97,7 @@ export default function Note({
       id: e.pointerId,
     }
     setDragging(true)
+    overBin.current = false
     onFront(note.id)
   }
 
@@ -88,13 +107,16 @@ export default function Note({
     const s = scaleRef.current || 1
     const dx = (e.clientX - d.px) / s
     const dy = (e.clientY - d.py) / s
-    if (!d.moved && Math.hypot(dx * s, dy * s) > 5) d.moved = true
+    if (!d.moved && Math.hypot(dx * s, dy * s) > 5) {
+      d.moved = true
+      onDragStart?.(note.id)
+    }
     if (!d.moved) return
 
-    const w = ref.current?.offsetWidth || template.w
-    const h = ref.current?.offsetHeight || 200
-    x.set(clamp(d.ox + dx, -w * 0.25, board.w - w * 0.75))
-    y.set(clamp(d.oy + dy, -8, board.h - h * 0.6))
+    // Infinite canvas — no clamped bounds, the note follows the finger freely.
+    x.set(d.ox + dx)
+    y.set(d.oy + dy)
+    checkDustbin()
   }
 
   const endDrag = (e) => {
@@ -107,11 +129,18 @@ export default function Note({
     } catch {
       /* pointer already gone */
     }
+    const doomed = overBin.current
+    overBin.current = false
+    onDragEnd?.()
     if (!d.moved) {
       onOpen(note.id)
       return
     }
-    onMove(note.id, x.get() / board.w, y.get() / board.h)
+    if (doomed) {
+      onRemove(note.id)
+      return
+    }
+    onMove(note.id, x.get(), y.get())
   }
 
   /* ------------------------------------------------------------ fasteners */

@@ -1,11 +1,18 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { AnimatePresence, motion, useMotionValue, useMotionValueEvent } from 'framer-motion'
 
 import Toolbar from './components/Toolbar'
 import Board from './components/Board'
 import Composer from './components/Composer'
 import NoteViewer from './components/NoteViewer'
-import { IconPlus } from './components/Icons'
+import { IconDustbin, IconPlus } from './components/Icons'
 
 import {
   CATEGORY_BY_ID,
@@ -16,13 +23,13 @@ import {
   TEXT_TEMPLATE_BY_ID,
 } from './lib/constants'
 import {
-  boardProfile,
-  clamp,
+  DEFAULT_H,
+  DEFAULT_W,
   estimateHeight,
   findSpot,
-  fitScale,
   MOBILE_BREAKPOINT,
   tidyLayout,
+  toWorld,
 } from './lib/geometry'
 import { loadBoard, pick, randRange, readImageFile, saveBoard, uid } from './lib/utils'
 
@@ -40,45 +47,80 @@ export default function App() {
   const [openId, setOpenId] = useState(null)
   const [dropping, setDropping] = useState(false)
   const [toast, setToast] = useState(null)
-  const [zoomAdj, setZoomAdj] = useState(1)
   const [loaded, setLoaded] = useState(false)
 
   const viewportRef = useRef(null)
   const plateRef = useRef(null)
   const fileRef = useRef(null)
+  const dustbinRef = useRef(null)
   const scaleRef = useRef(1)
   const zTop = useRef(20)
   const dragDepth = useRef(0)
 
-  /* ------------------------------------------------------------ geometry */
+  const [dragNote, setDragNote] = useState(null)
+
+  /* ------------------------------------------------- infinite camera */
+
+  const camX = useMotionValue(0)
+  const camY = useMotionValue(0)
+  const camScale = useMotionValue(1)
+  const cameraRef = useRef({ x: 0, y: 0, scale: 1 })
+  const keepCameraSync = () => {
+    cameraRef.current.x = camX.get()
+    cameraRef.current.y = camY.get()
+    cameraRef.current.scale = camScale.get()
+    scaleRef.current = camScale.get()
+  }
+  useMotionValueEvent(camScale, 'change', keepCameraSync)
+  useMotionValueEvent(camX, 'change', () => (cameraRef.current.x = camX.get()))
+  useMotionValueEvent(camY, 'change', () => (cameraRef.current.y = camY.get()))
 
   const [size, setSize] = useState({ w: 1200, h: 700 })
+  const measuredRef = useRef(false)
 
+  // Measure the real viewport before fitting the camera, otherwise the fit
+  // below would run against the initial placeholder size (1200×700) and the
+  // board would open zoomed in.
   useLayoutEffect(() => {
     const el = viewportRef.current
     if (!el) return
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect
+      measuredRef.current = true
       setSize({ w: width, h: height })
     })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
 
+  // On first real measurement, fit the whole board into view (fully zoomed
+  // out). Runs only once so resizing the window never yanks the camera out
+  // from under the user.
+  useEffect(() => {
+    if (!measuredRef.current || !size.w || !size.h) return
+    measuredRef.current = false
+    const fit = Math.min(size.w / DEFAULT_W, size.h / DEFAULT_H) * 0.92
+    camScale.set(fit)
+    camX.set(size.w / 2)
+    camY.set(size.h / 2)
+    keepCameraSync()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size.w, size.h])
+
   const isMobile = size.w < MOBILE_BREAKPOINT
-  const board = useMemo(() => boardProfile(size.w), [size.w])
-  const fit = useMemo(() => fitScale(size.w, size.h, board, isMobile), [size, board, isMobile])
-  const scale = clamp(fit * zoomAdj, 0.22, 1.8)
-  scaleRef.current = scale
 
   /* ----------------------------------------------------------- persistence */
 
   useEffect(() => {
     const saved = loadBoard()
     if (saved) {
-      setNotes(saved.notes)
+      const migrated = (saved.notes || []).map((n) => {
+        const { x, y } = toWorld(n)
+        return { ...n, x, y, nx: undefined, ny: undefined }
+      })
+      setNotes(migrated)
       if (saved.theme) setTheme(saved.theme)
-      zTop.current = saved.notes.reduce((m, n) => Math.max(m, n.z || 0), 20) + 1
+      zTop.current = migrated.reduce((m, n) => Math.max(m, n.z || 0), 20) + 1
     }
     setLoaded(true)
   }, [])
@@ -110,32 +152,21 @@ export default function App() {
     (draft, previewRect, at) => {
       const template = templateOf(draft.kind, draft.template)
       const h = estimateHeight(template, draft)
-      const spot = at ?? findSpot(notes, board, { w: template.w, h })
+      const spot = at ?? findSpot(notes, { w: template.w, h })
 
-      const targetX = spot.nx * board.w
-      const targetY = spot.ny * board.h
-
-      // bring the landing zone into view first
-      const vp = viewportRef.current
-      if (vp) {
-        const left = targetX * scale - vp.clientWidth / 2 + (template.w * scale) / 2
-        const top = targetY * scale - vp.clientHeight / 2 + (h * scale) / 2
-        vp.scrollTo({
-          left: clamp(left, 0, Math.max(0, vp.scrollWidth - vp.clientWidth)),
-          top: clamp(top, 0, Math.max(0, vp.scrollHeight - vp.clientHeight)),
-          behavior: 'auto',
-        })
-      }
+      const targetX = spot.x
+      const targetY = spot.y
 
       let flight = null
-      if (previewRect && plateRef.current) {
-        const plate = plateRef.current.getBoundingClientRect()
-        const noteScreenX = plate.left + targetX * scale
-        const noteScreenY = plate.top + targetY * scale
+      if (previewRect && viewportRef.current) {
+        const cam = cameraRef.current
+        const vpRect = viewportRef.current.getBoundingClientRect()
+        const noteScreenX = vpRect.left + cam.x + targetX * cam.scale
+        const noteScreenY = vpRect.top + cam.y + targetY * cam.scale
         flight = {
-          dx: (previewRect.left - noteScreenX) / scale,
-          dy: (previewRect.top - noteScreenY) / scale,
-          scale: previewRect.width / (template.w * scale),
+          dx: (previewRect.left - noteScreenX) / cam.scale,
+          dy: (previewRect.top - noteScreenY) / cam.scale,
+          scale: previewRect.width / (template.w * cam.scale),
           rot0: -1.4,
         }
       }
@@ -148,8 +179,8 @@ export default function App() {
         image: draft.image || null,
         category: draft.category,
         template: template.id,
-        nx: spot.nx,
-        ny: spot.ny,
+        x: targetX,
+        y: targetY,
         w: template.w,
         h,
         rot: randRange(-4.2, 4.2),
@@ -166,7 +197,7 @@ export default function App() {
       setNotes((prev) => [...prev, note])
       return note
     },
-    [notes, board, scale]
+    [notes]
   )
 
   const handlePin = (draft, previewRect) => {
@@ -186,13 +217,12 @@ export default function App() {
           const image = await readImageFile(file)
           const template = pick(PHOTO_TEMPLATES)
           let at
-          if (point && plateRef.current) {
-            const plate = plateRef.current.getBoundingClientRect()
-            const bx = (point.x - plate.left) / scale - template.w / 2
-            const by = (point.y - plate.top) / scale - 60
+          if (point && viewportRef.current) {
+            const cam = cameraRef.current
+            const vpRect = viewportRef.current.getBoundingClientRect()
             at = {
-              nx: clamp(bx + i * 26, 8, board.w - template.w - 8) / board.w,
-              ny: clamp(by + i * 22, 8, board.h - 140) / board.h,
+              x: (point.x - vpRect.left - cam.x) / cam.scale - template.w / 2 + i * 26,
+              y: (point.y - vpRect.top - cam.y) / cam.scale - 60 + i * 22,
             }
           }
           pinNote(
@@ -212,7 +242,7 @@ export default function App() {
         }
       }
     },
-    [pinNote, board, scale, showToast]
+    [pinNote, showToast]
   )
 
   /* ------------------------------------------------------- drag & drop in */
@@ -243,8 +273,8 @@ export default function App() {
 
   /* ------------------------------------------------------------- handlers */
 
-  const moveNote = useCallback((id, nx, ny) => {
-    setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, nx, ny, flight: null } : n)))
+  const moveNote = useCallback((id, x, y) => {
+    setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, x, y, flight: null } : n)))
   }, [])
 
   const bringToFront = useCallback((id) => {
@@ -262,13 +292,33 @@ export default function App() {
     [showToast]
   )
 
+  /* ------------------------------------------------ drag-to-delete */
+
+  const beginDrag = useCallback((id) => {
+    setDragNote({ id, over: false })
+  }, [])
+
+  const onDragHover = useCallback((id, over) => {
+    setDragNote((prev) => (prev && prev.id === id ? { ...prev, over } : prev))
+  }, [])
+
+  const endDrag = useCallback(() => {
+    setDragNote(null)
+  }, [])
+
   const updateNote = useCallback((id, patch) => {
     setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch, flight: null } : n)))
   }, [])
 
   const tidy = () => {
-    setNotes((prev) => tidyLayout(prev, board))
-    viewportRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' })
+    const cam = cameraRef.current
+    const s = cam.scale || 1
+    // The world point currently sitting under the viewport's centre, so the
+    // freshly tidied grid lands exactly where the user is looking — never
+    // somewhere off-screen.
+    const cx = (size.w / 2 - cam.x) / s
+    const cy = (size.h / 2 - cam.y) / s
+    setNotes((prev) => tidyLayout(prev, { cx, cy, vpw: size.w, vph: size.h, scale: s }))
     showToast('straightened up')
   }
 
@@ -320,28 +370,46 @@ export default function App() {
         onTheme={setTheme}
         onTidy={tidy}
         onAddImage={() => fileRef.current?.click()}
-        zoom={scale}
-        onZoom={(d) => setZoomAdj((z) => clamp(z + d, 0.5, 1.9))}
-        showZoom={!isMobile}
       />
 
       <Board
         ref={viewportRef}
         plateRef={plateRef}
         notes={notes}
-        board={board}
-        scale={scale}
+        camX={camX}
+        camY={camY}
+        camScale={camScale}
+        cameraRef={cameraRef}
         scaleRef={scaleRef}
-        isMobile={isMobile}
         theme={theme}
         filter={filter}
         dropping={dropping}
+        dustbinRef={dustbinRef}
         onMove={moveNote}
         onOpen={setOpenId}
         onRemove={removeNote}
         onFront={bringToFront}
+        onDragStart={beginDrag}
+        onDragHover={onDragHover}
+        onDragEnd={endDrag}
         {...dnd}
       />
+
+      <AnimatePresence>
+        {dragNote && (
+          <motion.div
+            ref={dustbinRef}
+            className={`dustbin${dragNote.over ? ' active' : ''}`}
+            initial={{ scale: 0.6, opacity: 0, y: 20 }}
+            animate={{ scale: dragNote.over ? 1.35 : 1, opacity: 1, y: 0 }}
+            exit={{ scale: 0.6, opacity: 0, y: 20 }}
+            transition={{ type: 'spring', stiffness: 340, damping: 20 }}
+          >
+            <IconDustbin width={30} height={30} />
+            <span>{dragNote.over ? 'let go to delete' : 'drag here to delete'}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <motion.button
         className="fab"

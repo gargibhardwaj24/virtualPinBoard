@@ -1,117 +1,125 @@
-import { motion } from 'framer-motion'
+import { useRef, useState } from 'react'
+import { useMotionValueEvent } from 'framer-motion'
 
-/**
- * Things printed straight onto the cork — stickers, tape, a hand-lettered
- * title. Purely decorative, sits under every note, never intercepts a pointer.
- * Positions are normalised so the arrangement survives the phone/desktop swap.
- */
-export default function Decorations({ board, isMobile }) {
-  const u = isMobile ? board.w / 760 : board.w / 1520
-  const px = (n) => `${n * u}px`
-  const at = (nx, ny) => ({ left: `${nx * 100}%`, top: `${ny * 100}%` })
+const TILE_W = 760
+const TILE_H = 510
+const TILE_RADIUS = 2
 
-  const titleSize = isMobile ? 46 : 62
+/** Decorative world tiles are generated around the camera as it moves. */
+export default function Decorations({ camX, camY, camScale }) {
+  const currentTile = useRef(null)
+  const [tileOrigin, setTileOrigin] = useState(() => tileAtCamera(camX, camY, camScale))
+
+  const syncTiles = () => {
+    const next = tileAtCamera(camX, camY, camScale)
+    if (currentTile.current?.x === next.x && currentTile.current?.y === next.y) return
+    currentTile.current = next
+    setTileOrigin(next)
+  }
+
+  useMotionValueEvent(camX, 'change', syncTiles)
+  useMotionValueEvent(camY, 'change', syncTiles)
+  useMotionValueEvent(camScale, 'change', syncTiles)
+
+  const tiles = []
+  for (let row = -TILE_RADIUS; row <= TILE_RADIUS; row += 1) {
+    for (let column = -TILE_RADIUS; column <= TILE_RADIUS; column += 1) {
+      const tileX = tileOrigin.x + column
+      const tileY = tileOrigin.y + row
+      tiles.push(
+        <Tile key={`${tileX}:${tileY}`} x={tileX} y={tileY} />
+      )
+    }
+  }
+
+  return tiles
+}
+
+function tileAtCamera(camX, camY, camScale) {
+  const scale = camScale.get() || 1
+  return {
+    x: Math.floor(-camX.get() / scale / TILE_W),
+    y: Math.floor(-camY.get() / scale / TILE_H),
+  }
+}
+
+function Tile({ x, y }) {
+  const random = seededRandom(x, y)
+  const decorations = []
+  const count = 2 + Math.floor(random() * 3)
+
+  for (let index = 0; index < count; index += 1) {
+    decorations.push(
+      <Decoration
+        key={index}
+        type={Math.floor(random() * 4)}
+        left={random() * (TILE_W - 90)}
+        top={random() * (TILE_H - 90)}
+        rotation={random() * 24 - 12}
+        delay={random() * -8}
+      />
+    )
+  }
 
   return (
-    <>
-      <motion.div
-        className="deco deco-title"
-        style={{ ...at(0.035, 0.022), fontSize: px(titleSize) }}
-        initial={{ opacity: 0, y: -14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.15, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-      >
-        every<em>thing</em>
-        <br />
-        on my mind
-      </motion.div>
+    <div className="board-world" style={{ left: x * TILE_W, top: y * TILE_H }}>
+      {decorations}
+    </div>
+  )
+}
 
-      <motion.div
-        className="deco deco-sub"
-        style={{ ...at(0.037, isMobile ? 0.098 : 0.145), fontSize: px(isMobile ? 22 : 25) }}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 0.92 }}
-        transition={{ delay: 0.45, duration: 0.8 }}
-      >
-        put it here so you can stop carrying it
-      </motion.div>
+function Decoration({ type, left, top, rotation, delay }) {
+  const style = { left, top, '--r': `${rotation}deg`, animationDelay: `${delay}s` }
 
-      {/* washi strips holding nothing in particular */}
-      <div
-        className="deco deco-tape deco-drift"
-        style={{ ...at(0.62, 0.04), width: px(96), height: px(27), '--r': '-8deg' }}
-      />
-      <div
-        className="deco deco-tape deco-drift"
-        style={{
-          ...at(0.14, isMobile ? 0.62 : 0.78),
-          width: px(72),
-          height: px(24),
-          '--r': '14deg',
-          animationDelay: '-4s',
-          background:
-            'repeating-linear-gradient(45deg, rgba(255,246,214,.65) 0 7px, rgba(160,196,240,.7) 7px 14px)',
-        }}
-      />
+  if (type === 0) {
+    return <div className="deco deco-tape deco-drift" style={{ ...style, width: 82, height: 25 }} />
+  }
 
-      {/* a couple of stars */}
-      <div
-        className="deco deco-star deco-glow"
-        style={{ ...at(0.88, 0.1), '--r': '-12deg' }}
-      >
-        <Star size={54 * u} fill="#F7D46B" />
+  if (type === 1) {
+    return (
+      <div className="deco deco-star deco-glow" style={style}>
+        <Star size={28 + Math.round(left % 28)} fill={left % 2 ? '#F7D46B' : '#F29BC0'} />
       </div>
-      <div
-        className="deco deco-star deco-glow"
-        style={{ ...at(0.055, isMobile ? 0.42 : 0.6), '--r': '9deg', animationDelay: '-2.5s' }}
-      >
-        <Star size={34 * u} fill="#F29BC0" />
-      </div>
-      <div
-        className="deco deco-star deco-drift"
-        style={{ ...at(0.46, isMobile ? 0.9 : 0.88), '--r': '-4deg', animationDelay: '-6s' }}
-      >
-        <Star size={26 * u} fill="#9FC0F0" />
-      </div>
+    )
+  }
 
-      {/* smiley, straight off the inspo board */}
-      <div
-        className="deco deco-drift"
-        style={{ ...at(0.72, isMobile ? 0.5 : 0.66), '--r': '7deg', animationDelay: '-8s' }}
-      >
-        <svg width={44 * u} height={44 * u} viewBox="0 0 44 44">
+  if (type === 2) {
+    return (
+      <div className="deco deco-drift" style={style}>
+        <svg width="38" height="38" viewBox="0 0 44 44">
           <rect x="1" y="1" width="42" height="42" rx="10" fill="#FBE38F" />
           <circle cx="15" cy="18" r="2.6" fill="#4A3A18" />
           <circle cx="29" cy="18" r="2.6" fill="#4A3A18" />
-          <path
-            d="M13 26c2.6 4 15.4 4 18 0"
-            stroke="#4A3A18"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            fill="none"
-          />
+          <path d="M13 26c2.6 4 15.4 4 18 0" stroke="#4A3A18" strokeWidth="2.6" strokeLinecap="round" fill="none" />
         </svg>
       </div>
+    )
+  }
 
-      {/* checkerboard swatch */}
-      <div
-        className="deco"
-        style={{
-          ...at(isMobile ? 0.78 : 0.955, isMobile ? 0.965 : 0.06),
-          width: px(64),
-          height: px(64),
-          backgroundImage:
-            'linear-gradient(45deg,#3A63C8 25%,transparent 25% 75%,#3A63C8 75%),linear-gradient(45deg,#3A63C8 25%,transparent 25% 75%,#3A63C8 75%)',
-          backgroundColor: '#F5D96B',
-          backgroundSize: `${16 * u}px ${16 * u}px`,
-          backgroundPosition: `0 0, ${8 * u}px ${8 * u}px`,
-          transform: 'rotate(6deg)',
-          opacity: 0.85,
-          boxShadow: '0 4px 10px rgba(70,40,12,.28)',
-        }}
-      />
-    </>
+  return (
+    <div
+      className="deco"
+      style={{
+        ...style,
+        width: 52,
+        height: 52,
+        backgroundImage: 'linear-gradient(45deg,#3A63C8 25%,transparent 25% 75%,#3A63C8 75%),linear-gradient(45deg,#3A63C8 25%,transparent 25% 75%,#3A63C8 75%)',
+        backgroundColor: '#F5D96B',
+        backgroundSize: '13px 13px',
+        backgroundPosition: '0 0, 6.5px 6.5px',
+        opacity: 0.85,
+        boxShadow: '0 4px 10px rgba(70,40,12,.28)',
+      }}
+    />
   )
+}
+
+function seededRandom(x, y) {
+  let seed = (x * 374761393 + y * 668265263) | 0
+  return () => {
+    seed = (seed ^ (seed >>> 13)) * 1274126177
+    return ((seed ^ (seed >>> 16)) >>> 0) / 4294967296
+  }
 }
 
 function Star({ size = 40, fill = '#F7D46B' }) {

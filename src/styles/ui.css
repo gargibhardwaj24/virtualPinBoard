@@ -59,7 +59,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 13px;
+  padding: 8px 14px;
+  min-height: 36px;
   border-radius: 99px;
   font-size: 13px;
   font-weight: 500;
@@ -73,6 +74,9 @@
 .chip:hover {
   transform: translateY(-2px);
   background: rgba(255, 255, 255, 0.85);
+}
+.chip:active {
+  transform: scale(0.96);
 }
 .chip .dot {
   width: 9px;
@@ -100,8 +104,8 @@
 }
 
 .icon-btn {
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
   display: grid;
   place-items: center;
@@ -117,7 +121,7 @@
   color: var(--ui-accent);
 }
 .icon-btn:active {
-  transform: translateY(0) scale(0.94);
+  transform: scale(0.92);
 }
 .icon-btn.on {
   background: #fffdf6;
@@ -138,8 +142,8 @@
   z-index: 40;
 }
 .swatch {
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
   background: var(--s);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
@@ -147,6 +151,9 @@
 }
 .swatch:hover {
   transform: scale(1.15) rotate(-6deg);
+}
+.swatch:active {
+  transform: scale(1.05);
 }
 .swatch.on {
   box-shadow: 0 0 0 2px var(--ui-panel), 0 0 0 4px var(--ui-accent);
@@ -217,6 +224,39 @@
   height: 24px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.22);
+}
+
+/* ============================================================
+   drag-to-delete dustbin (Instagram-style bottom-center)
+   ============================================================ */
+
+.dustbin {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 99px;
+  color: #fff8ea;
+  background: rgba(58, 40, 22, 0.92);
+  box-shadow: 0 12px 32px rgba(40, 24, 8, 0.45);
+  pointer-events: none;
+}
+.dustbin span {
+  font-family: var(--font-hand);
+  font-size: 17px;
+  white-space: nowrap;
+}
+.dustbin.active {
+  background: #c2495f;
+  box-shadow: 0 12px 36px rgba(150, 40, 60, 0.5), 0 0 0 3px rgba(255, 255, 255, 0.35);
+}
+.dustbin.active span {
+  font-weight: 700;
 }
 
 /* ============================================================
@@ -337,7 +377,8 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 9px 11px;
+  padding: 10px 12px;
+  min-height: 44px;
   border-radius: 12px;
   background: #fffdf7;
   box-shadow: inset 0 0 0 1px var(--ui-line);
@@ -347,6 +388,9 @@
 }
 .cat-btn:hover {
   transform: translateY(-3px) rotate(-1deg);
+}
+.cat-btn:active {
+  transform: scale(0.96);
 }
 .cat-btn .g {
   font-size: 15px;
@@ -384,7 +428,8 @@
 
 .tpl-btn {
   flex: 0 0 auto;
-  padding: 7px 13px;
+  padding: 8px 14px;
+  min-height: 36px;
   border-radius: 99px;
   font-size: 12.5px;
   white-space: nowrap;
@@ -396,6 +441,9 @@
 }
 .tpl-btn:hover {
   transform: translateY(-2px);
+}
+.tpl-btn:active {
+  transform: scale(0.96);
 }
 .tpl-btn.on {
   color: #fffaf0;
@@ -431,6 +479,9 @@
   transform: translateY(-2px);
   box-shadow: 0 10px 24px rgba(140, 44, 70, 0.4);
 }
+.btn-pin:active:not(:disabled) {
+  transform: scale(0.97);
+}
 .btn-pin:disabled {
   filter: grayscale(0.75) opacity(0.5);
   cursor: not-allowed;
@@ -449,13 +500,16 @@
   transform: translateY(-2px);
   background: #fff;
 }
+.btn-ghost:active {
+  transform: scale(0.97);
+}
 
 .close-x {
   position: absolute;
   top: 14px;
   right: 14px;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -578,7 +632,8 @@
 }
 .viewer .v-actions button {
   flex: 1;
-  padding: 12px;
+  padding: 14px;
+  min-height: 44px;
   border-radius: 12px;
   font-size: 14px;
   background: rgba(255, 255, 255, 0.75);
@@ -588,6 +643,9 @@
 .viewer .v-actions button:hover {
   transform: translateY(-2px);
   background: #fff;
+}
+.viewer .v-actions button:active {
+  transform: scale(0.97);
 }
 .viewer .v-actions .danger:hover {
   background: #e4576c;
@@ -670,6 +728,12 @@
   .filters {
     order: 3;
     width: 100%;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+  .chip {
+    scroll-snap-align: start;
   }
   .zoom {
     display: none;
@@ -701,5 +765,49 @@
     bottom: max(14px, env(safe-area-inset-bottom));
     padding: 13px 20px 13px 16px;
     font-size: 15px;
+  }
+
+  /* Bottom sheet drag indicator */
+  .composer::after {
+    content: '';
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(0, 0, 0, 0.15);
+  }
+  .viewer::after {
+    content: '';
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(0, 0, 0, 0.15);
+  }
+
+  /* Better typography hierarchy on mobile */
+  .composer h2 {
+    font-size: 22px;
+  }
+  .field-label {
+    font-size: 11px;
+  }
+  .btn-pin {
+    font-size: 15px;
+    padding: 13px 18px;
+  }
+  .btn-ghost {
+    font-size: 14px;
+    padding: 13px 16px;
+  }
+  .toast {
+    font-size: 13px;
+    padding: 10px 16px;
   }
 }
