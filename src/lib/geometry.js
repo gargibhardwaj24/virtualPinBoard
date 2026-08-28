@@ -113,23 +113,38 @@ export function findSpot(notes, size, rng = Math.random) {
   return best || { x: cx, y: cy }
 }
 
-/** Lays every note out on a tidy staggered grid in world space. */
+/**
+ * Lays every note out on a tidy grid in world space.
+ *
+ * Each column reserves a slot exactly as wide as the widest note, so papers of
+ * differing widths (stamp 190 … index card 300) can never overlap a neighbour.
+ * The whole grid is centred horizontally inside the world and anchored below
+ * the heading film, so nothing strays off the board or covers the title.
+ */
 export function tidyLayout(notes) {
-  const gap = 22
-  const colW = 260
-  const cols = 5
-  const heights = new Array(cols).fill(gap + 8)
+  if (!notes.length) return notes
 
-  // Anchor the tidy grid near the centre of the existing notes.
-  const cx = notes.length ? notes.reduce((a, n) => a + toWorld(n).x, 0) / notes.length : 0
-  const cy = notes.length ? notes.reduce((a, n) => a + toWorld(n).y, 0) / notes.length : 0
-  const startX = cx - (cols * colW + (cols - 1) * gap) / 2
+  const gap = 26
+  const margin = 70
+  const maxW = Math.max(...notes.map((n) => n.w || 220), 60)
+  const colW = maxW + gap
+
+  // How many equal-width columns fit within the world, never more than notes.
+  const avail = DEFAULT_W - margin * 2
+  const cols = Math.max(1, Math.min(notes.length, Math.floor(avail / colW)))
+
+  // Reserve the top strip for the heading film, then centre the grid.
+  const topY = 250
+  const usedW = cols * colW - gap
+  const startX = margin + (avail - usedW) / 2
+
+  const heights = new Array(cols).fill(0)
 
   return notes.map((n, i) => {
     let col = 0
     for (let c = 1; c < cols; c++) if (heights[c] < heights[col]) col = c
-    const x = startX + col * (colW + gap)
-    const y = cy + heights[col]
+    const x = startX + col * colW
+    const y = topY + heights[col]
     heights[col] += (n.h || 220) + gap
     return {
       ...n,

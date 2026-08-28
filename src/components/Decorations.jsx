@@ -1,8 +1,9 @@
 import { motion } from 'framer-motion'
 
 /**
- * Things printed straight onto the cork — stickers, tape, a hand-lettered
- * title. Purely decorative, sits under every note, never intercepts a pointer.
+ * Things printed straight onto the cork — stickers, tape, a heading film.
+ * Purely decorative, sits under every note, never intercepts a pointer and is
+ * never touched by "tidy" (which only moves notes), so it always stays put.
  * Positions are normalised against the world canvas, a fixed world sized
  * backdrop centred on the origin of the infinite canvas.
  */
@@ -11,36 +12,32 @@ export default function Decorations({ world }) {
   const px = (n) => `${n * u}px`
   const at = (nx, ny) => ({ left: `${nx * 100}%`, top: `${ny * 100}%` })
 
-  const titleSize = 62
-
   return (
     <>
-      <motion.div
-        className="deco deco-title"
-        style={{ ...at(0.035, 0.022), fontSize: px(titleSize) }}
-        initial={{ opacity: 0, y: -14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.15, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+      {/* the heading film — a static banner printed on the board. It lives in
+          the world (decoration) space, so tidying the notes never moves it. */}
+      <div
+        className="deco deco-film-wrap"
+        style={{ ...at(0, 0.04), width: '100%' }}
       >
-        every<em>thing</em>
-        <br />
-        on my mind
-      </motion.div>
-
-      <motion.div
-        className="deco deco-sub"
-        style={{ ...at(0.037, 0.145), fontSize: px(25) }}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 0.92 }}
-        transition={{ delay: 0.45, duration: 0.8 }}
-      >
-        put it here so you can stop carrying it
-      </motion.div>
+        <motion.div
+          className="deco-film"
+          initial={{ opacity: 0, y: -14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.15, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <span className="deco-film-main">everything in your mind</span>
+          <span className="deco-film-sep" aria-hidden>
+            ✦
+          </span>
+          <span className="deco-film-sub">put it in here — you can stop carrying it</span>
+        </motion.div>
+      </div>
 
       {/* washi strips holding nothing in particular */}
       <div
         className="deco deco-tape deco-drift"
-        style={{ ...at(0.62, 0.04), width: px(96), height: px(27), '--r': '-8deg' }}
+        style={{ ...at(0.62, 0.2), width: px(96), height: px(27), '--r': '-8deg' }}
       />
       <div
         className="deco deco-tape deco-drift"

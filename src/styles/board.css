@@ -151,25 +151,63 @@
   z-index: 1;
 }
 
-.deco-title {
-  font-family: var(--font-serif);
-  font-size: 62px;
-  line-height: 0.92;
-  color: #fff6e6;
-  text-shadow: 0 2px 0 rgba(90, 55, 20, 0.35), 0 8px 18px rgba(70, 40, 12, 0.35);
-  letter-spacing: 0.5px;
-}
-.deco-title em {
-  font-style: italic;
-  color: #ffe08a;
+/* ---- heading film ---- */
+.deco-film-wrap {
+  display: flex;
+  justify-content: center;
 }
 
-.deco-sub {
+.deco-film {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
   font-family: var(--font-hand);
-  font-size: 25px;
-  color: #fff3dd;
-  opacity: 0.9;
-  text-shadow: 0 2px 6px rgba(70, 40, 12, 0.4);
+  color: #fff2dc;
+  background: linear-gradient(180deg, #4a4a50 0%, #26262b 100%);
+  border-radius: 10px;
+  padding: 18px 44px 20px;
+  box-shadow: 0 14px 28px rgba(15, 8, 2, 0.45);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* sprocket holes — the reason it's called a "film" */
+.deco-film::before,
+.deco-film::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  height: 6px;
+  background: repeating-radial-gradient(
+    circle at 50% 50%,
+    rgba(10, 10, 12, 0.75) 0 3px,
+    transparent 3px 6px
+  );
+  background-size: 24px 6px;
+  opacity: 0.55;
+}
+.deco-film::before {
+  top: 8px;
+}
+.deco-film::after {
+  bottom: 8px;
+}
+
+.deco-film-main {
+  font-size: 34px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.deco-film-sep {
+  color: #ffe08a;
+  font-size: 18px;
+}
+.deco-film-sub {
+  font-size: 26px;
+  line-height: 1.1;
+  opacity: 0.95;
+  white-space: nowrap;
 }
 
 .deco-tape {
